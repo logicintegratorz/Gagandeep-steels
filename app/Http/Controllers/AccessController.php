@@ -103,7 +103,7 @@ final class AccessController
                 CalendarAssignment::create(['actor_id'=>$request->user()->id,'recipient_id'=>$created->id,'kind'=>'Role','title'=>'Role assigned: '.$role->name,'detail'=>'Your CRM access has been set to '.$role->name.'.','link'=>route('home'),'assigned_at'=>now()]);
             });
         } catch (UniqueConstraintViolationException $exception) { throw ValidationException::withMessages(['email' => 'This email is already in use.']); }
-        return redirect()->route('access.index')->with('success', 'User created. Share the initial password securely with the user.');
+        return redirect()->route('access.index', $request->boolean('embed') ? ['embed' => 1] : [])->with('success', 'User created. Share the initial password securely with the user.');
     }
     public function updateUser(Request $request, User $user)
     {
@@ -141,7 +141,7 @@ final class AccessController
             $request->session()->regenerateToken();
             return redirect()->route('login')->with('status', 'Your account was updated. Sign in again using your updated credentials.');
         }
-        return redirect()->route('access.index')->with('success', $message);
+        return redirect()->route('access.index', $request->boolean('embed') ? ['embed' => 1] : [])->with('success', $message);
     }
     private function protectLastAdmin(User $user, bool $removingAccess): void
     {

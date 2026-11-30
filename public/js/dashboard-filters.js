@@ -17,7 +17,7 @@
   const floatActions = document.createElement('div');
   floatActions.className = 'dash-contact-float-actions';
   floatActions.hidden = true;
-  floatActions.innerHTML = '<button type="button" class="dash-contact-float-button" data-contacts-page-up aria-label="Scroll up 10 contacts" title="Scroll up 10 contacts">↑</button><button type="button" class="dash-contact-float-button" data-contacts-page-down aria-label="Scroll down 10 contacts" title="Scroll down 10 contacts">↓</button>';
+  floatActions.innerHTML = '<button type="button" class="dash-contact-float-button" data-contacts-page-up aria-label="Scroll page up" title="Scroll page up">↑</button><button type="button" class="dash-contact-float-button" data-contacts-page-down aria-label="Scroll page down" title="Scroll page down">↓</button>';
   document.body.append(floatActions);
   let timer;
   let pending;
@@ -162,40 +162,19 @@
     setExpanded(section.dataset.contactsExpanded !== 'true');
   });
 
-  const visibleRowIndex = rows => {
-    const viewportTop = 8;
-    const index = rows.findIndex(row => row.getBoundingClientRect().bottom > viewportTop);
-    return index < 0 ? rows.length - 1 : index;
-  };
-  const scrollRows = direction => {
-    const rows = [...section.querySelectorAll('tbody .dash-contact-row')];
-    if (!rows.length) return;
-    const current = visibleRowIndex(rows);
-    const target = Math.max(0, Math.min(rows.length - 1, current + direction * 10));
-    rows[target].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollPage = direction => {
+    const amount = Math.max(320, Math.round(window.innerHeight * 0.72));
+    window.scrollBy({ top: direction * amount, behavior: 'smooth' });
   };
   const upButton = floatActions.querySelector('[data-contacts-page-up]');
-  let upClickTimer;
-  let lastUpTapAt = 0;
-  const handleUpAction = event => {
+  upButton.addEventListener('click', event => {
     event.preventDefault();
-    const now = Date.now();
-    if (now - lastUpTapAt < 350) {
-      clearTimeout(upClickTimer);
-      lastUpTapAt = 0;
-      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-    lastUpTapAt = now;
-    clearTimeout(upClickTimer);
-    upClickTimer = setTimeout(() => {
-      lastUpTapAt = 0;
-      scrollRows(-1);
-    }, 350);
-  };
-  upButton.addEventListener('click', handleUpAction);
-  upButton.addEventListener('dblclick', event => event.preventDefault());
-  floatActions.querySelector('[data-contacts-page-down]').addEventListener('click', () => scrollRows(1));
+    scrollPage(-1);
+  });
+  floatActions.querySelector('[data-contacts-page-down]').addEventListener('click', event => {
+    event.preventDefault();
+    scrollPage(1);
+  });
 
   const hasFilters = () => inputs.some(input => input.value.trim() !== '');
   const syncClear = () => { clear.hidden = !hasFilters(); };

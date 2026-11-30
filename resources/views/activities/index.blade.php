@@ -7,12 +7,13 @@
                 <button class="button primary" type="button" data-new-activity><x-icon name="plus" size="18"/> Add new activity</button>
             </div>
 
-            <form class="activities-filters" method="GET" aria-label="Filter activities">
+            <form class="activities-filters" method="GET" action="{{ route('activities.index', request()->boolean('embed') ? ['embed' => 1] : []) }}" aria-label="Filter activities">
+                @if(request()->boolean('embed'))<input type="hidden" name="embed" value="1">@endif
                 <label class="search-field"><span class="sr-only">Search activities</span><x-icon name="search" size="18"/><input name="q" value="{{ $filters['q'] }}" placeholder="Search activity"></label>
                 <label><span>Status</span><select name="status" onchange="this.form.submit()"><option value="">All Status</option>@foreach(\App\Models\CrmActivity::STATUSES as $status)<option value="{{ $status }}" @selected($filters['status'] === $status)>{{ $status === 'ReScheduled' ? 'ReScheduled' : $status }}</option>@endforeach</select></label>
                 <label><span>Activities</span><select name="scope" onchange="this.form.submit()"><option value="all" @selected($filters['scope'] === 'all')>All Activities</option><option value="my" @selected($filters['scope'] === 'my')>My Activities</option></select></label>
                 <button class="button secondary" type="submit">Search</button>
-                @if($filters['q'] || $filters['status'] || $filters['scope'] !== 'all')<a class="button ghost" href="{{ route('activities.index') }}">Clear</a>@endif
+                @if($filters['q'] || $filters['status'] || $filters['scope'] !== 'all')<a class="button ghost" href="{{ route('activities.index', request()->boolean('embed') ? ['embed' => 1] : []) }}">Clear</a>@endif
             </form>
 
             <div class="activity-summary"><strong>{{ $activities->total() }}</strong> activities found <span>•</span> {{ $activities->where('status', 'Complete')->count() }} complete on this page</div>

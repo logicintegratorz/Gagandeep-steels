@@ -30,7 +30,278 @@
     font-size: 10px;
 }
 
+/* Dense user administration form: three practical fields per row on desktop. */
+.access-user-form {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 16px;
+    padding: 16px 20px 18px;
+}
+
+.access-user-form label {
+    font-size: 13px;
+}
+
+.access-user-form input,
+.access-user-form select {
+    min-height: 40px;
+    margin-top: 5px;
+}
+
+.access-user-form .cell-note,
+.access-user-form .field-error {
+    font-size: 11px;
+    margin-top: 3px;
+    line-height: 1.35;
+}
+
+#user-form .panel-heading,
+#role-form .panel-heading {
+    padding: 16px 20px 0;
+}
+
+#user-form .panel-heading h2,
+#role-form .panel-heading h2 {
+    font-size: 20px;
+}
+
+#user-form .panel-heading p,
+#role-form .panel-heading p {
+    margin-top: 3px;
+    font-size: 13px;
+}
+
+.access-user-form .form-actions {
+    padding-top: 14px;
+}
+
+/* Keep the embedded access screen focused on user management, not empty chrome. */
+.workspace-embedded .page-heading {
+    margin-bottom: 8px;
+}
+
+.workspace-embedded .page-heading .eyebrow {
+    margin-bottom: 3px;
+}
+
+.workspace-embedded .page-heading h1 {
+    margin: 0;
+    font-size: 27px;
+}
+
+.workspace-embedded .page-heading p {
+    margin: 3px 0 0;
+    font-size: 13px;
+}
+
+.access-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.access-page-header .page-heading {
+    margin: 0;
+}
+
+.workspace-embedded .access-shortcuts {
+    gap: 7px;
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.workspace-embedded .access-shortcuts .button {
+    min-height: 36px;
+    padding: 7px 12px;
+}
+
+/* Compact directory controls and rows without compromising readability. */
+#users-directory .list-heading {
+    padding: 16px 20px 8px;
+}
+
+#users-directory .list-heading h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+#users-directory .list-heading p {
+    margin: 3px 0 0;
+    font-size: 13px;
+}
+
+#users-directory .filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.4fr) minmax(150px, .8fr) minmax(150px, .8fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 0 20px 12px;
+}
+
+#users-directory .filters > label,
+#users-directory .filters > .search-box {
+    min-width: 0;
+}
+
+#users-directory .filters > .search-box {
+    flex: initial;
+}
+
+#users-directory .filters input,
+#users-directory .filters select {
+    min-height: 38px;
+}
+
+#users-directory .users-table th {
+    padding: 10px 16px;
+    font-size: 11px;
+}
+
+#users-directory .users-table td {
+    padding: 10px 16px;
+    font-size: 13px;
+}
+
+#users-directory .user-directory-person img {
+    width: 34px;
+    height: 34px;
+}
+
+#users-directory .user-directory-person strong {
+    font-size: 14px;
+}
+
+#users-directory .cell-note {
+    margin-top: 2px;
+    font-size: 11px;
+}
+
+#users-directory .access-actions {
+    min-width: 0;
+    gap: 5px;
+}
+
+#users-directory .access-actions .icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border: 1px solid #cfe0f7;
+    border-radius: 8px;
+    background: #fff;
+    color: #075cc9;
+}
+
+#users-directory .access-actions .icon-button:hover {
+    background: #eef6ff;
+    color: #075cc9;
+}
+
+#users-directory .access-actions .icon-button.danger {
+    border-color: #efc5ca;
+    color: #d63946;
+}
+
+#users-directory .access-actions .icon-button.danger:hover {
+    background: #fff4f5;
+    color: #d63946;
+}
+
+#users-directory .access-actions .icon-button svg {
+    width: 13px;
+    height: 13px;
+}
+
+#users-directory .table-footer {
+    padding: 10px 20px;
+}
+
+/* Reduce unused space in the role overview without hiding role details. */
+#roles-directory .list-heading {
+    padding: 10px 16px 5px;
+}
+
+#roles-directory .list-heading h2 {
+    margin: 0;
+    font-size: 19px;
+}
+
+#roles-directory .list-heading p {
+    margin: 3px 0 0;
+    font-size: 12px;
+}
+
+#roles-directory .role-cards {
+    gap: 8px;
+    padding: 0 16px 10px;
+}
+
+#roles-directory .role-card {
+    padding: 10px 14px;
+}
+
+#roles-directory .role-card h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+#roles-directory .role-card p {
+    margin: 3px 0;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+#roles-directory .role-card details {
+    margin: 4px 0;
+}
+
+#roles-directory .role-card summary {
+    min-height: 20px;
+    font-size: 11px;
+}
+
+#roles-directory .role-card .row-actions {
+    margin-top: 4px;
+}
+
+#roles-directory .role-card .button {
+    min-height: 32px;
+    padding: 5px 9px;
+    font-size: 10px;
+}
+
+@media (max-width: 780px) {
+    #users-directory .filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #users-directory .filters > .search-box {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 1050px) {
+    .access-user-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 650px) {
+    .access-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .access-user-form {
+        grid-template-columns: 1fr;
+        padding: 14px;
+    }
+
     .permission-grid {
         gap: 8px;
     }

@@ -14,7 +14,7 @@
 <x-sidebar/>
 <x-screen-time/>
 <main class="main" id="main">
-    <header class="topbar"><div><button class="icon-button mobile-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar"><x-icon name="menu"/></button><span>Workspace</span><x-icon name="chevron" size="13"/><strong>Transporters</strong></div>@if(auth()->user()->allows('rates.view'))<a class="text-link" href="{{ route('rates.index') }}">Back to freight rates</a>@endif<x-notification-bell/></header>
+    <header class="topbar"><div><button class="icon-button mobile-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar"><x-icon name="menu"/></button><span>Workspace</span><x-icon name="chevron" size="13"/><strong>Transporters</strong></div>@if(auth()->user()->allows('rates.view'))<a class="text-link" href="{{ route('rates.index') }}">Back to freight rates</a>@endif<x-workspace-account-menu/></header>
     <div class="content">
         <div class="page-heading"><div><div class="eyebrow">FREIGHT MANAGEMENT</div><h1>Transporters<span>.</span></h1><p>Add transport partners once, then select them when creating freight rates.</p></div></div>
         

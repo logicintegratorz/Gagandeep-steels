@@ -9,7 +9,7 @@
     @endphp
     <section class="screen-time-page">
         <header class="screen-time-heading">
-            <div><h1>CRM screen time report</h1><p>Shows every CRM user's focused, visible CRM time only. Switching tabs, minimizing the window, or leaving the CRM pauses the timer.</p></div>
+            <div><h1>CRM screen time report</h1></div>
             <a class="button secondary" href="{{ route('access.index') }}">← Users &amp; permissions</a>
         </header>
 

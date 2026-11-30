@@ -1,4 +1,5 @@
 @props(['title', 'bodyClass' => ''])
+@php($embedded = request()->boolean('embed'))
 <!doctype html>
 <html lang="en">
 <head>
@@ -29,15 +30,20 @@
     <link rel="stylesheet" href="{{ asset('css/workspace-messages.css').'?v='.filemtime(public_path('css/workspace-messages.css')) }}">
     <script src="{{ asset('js/dashboard-messages.js').'?v='.filemtime(public_path('js/dashboard-messages.js')) }}" defer></script>
 </head>
-<body class="{{ $bodyClass }}">
+<body class="{{ trim($bodyClass.' '.($embedded ? 'workspace-embedded' : '')) }}">
     <a class="skip-link" href="#main">Skip to content</a>
+    @unless($embedded)
     <x-sidebar/>
     <x-screen-time/>
+    @endunless
     <main class="main" id="main">
+        @unless($embedded)
         <x-workspace-global-bar/>
         <x-messages-popup/>
+        @endunless
         <div class="content">{{ $slot }}<x-footer/></div>
     </main>
-    <x-toasts/>
+    @unless($embedded)<x-toasts/>@endunless
+    @if($embedded)<style>body.workspace-embedded{background:var(--page,#f4f7fb)}.workspace-embedded .skip-link{display:none}.workspace-embedded .main{margin-left:0}.workspace-embedded .content{max-width:none;padding:10px}.workspace-embedded .site-credit{display:none}</style>@endif
 </body>
 </html>

@@ -52,21 +52,10 @@
         @endif
     </nav>
     
-@php
-    $dashAccountParts = preg_split('/\s+/', trim((string) auth()->user()->name), -1, PREG_SPLIT_NO_EMPTY);
-    $dashAccountInitials = mb_strtoupper(
-        mb_substr($dashAccountParts[0] ?? 'U', 0, 1)
-        . (count($dashAccountParts) > 1 ? mb_substr($dashAccountParts[array_key_last($dashAccountParts)], 0, 1) : '')
-    );
-@endphp
-<div class="dash-account">
-    <x-notification-bell/>
-
-    <span class="dash-avatar" aria-label="{{ auth()->user()->name }}">@if(auth()->user()->avatar_url)<img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">@else{{ $dashAccountInitials }}@endif</span>
-</div>
+<div class="dash-account"><x-workspace-account-menu/></div>
 
 </header>
-@php($announcements = \App\Models\CrmNotification::visibleTo(auth()->user())->whereNotNull('broadcast_id')->whereDate('created_at', now('Asia/Kolkata')->toDateString())->with('broadcast')->orderByDesc('id')->limit(10)->get())
+@php($announcements = \App\Models\CrmNotification::visibleTo(auth()->user())->whereNotNull('broadcast_id')->whereDate('updated_at', now('Asia/Kolkata')->toDateString())->with('broadcast')->orderByDesc('updated_at')->limit(10)->get())
 @php($dashboardMessages = \App\Models\CrmNotification::visibleTo(auth()->user())->with('broadcast')->orderByDesc('id')->limit(30)->get())
 @php($dashboardBroadcasts = auth()->user()->isAdmin() ? \App\Models\NotificationBroadcast::with('sender')->orderByDesc('id')->get() : collect())
 @php($messageRecipients = auth()->user()->isAdmin() ? \App\Models\User::where('active', true)->orderBy('name')->get(['id','name']) : collect())
@@ -78,7 +67,10 @@
 </div>
 @else<span>Welcome to Gagandeep Steels. Your workday, all in one place.</span>@endif
 </div><button type="button" class="dash-view-messages" data-dashboard-messages-open aria-haspopup="dialog">View messages <span aria-hidden="true">↗</span></button></div>
-<dialog class="dashboard-messages-dialog" data-dashboard-messages data-open-on-validation-error="{{ old('message_popup') && $errors->any() ? 'true' : 'false' }}" aria-labelledby="dashboard-messages-title">
+{{-- Keep the dashboard on the exact same shared popup used by every workspace page. --}}
+<x-messages-popup/>
+@if(false)
+<dialog class="dashboard-messages-dialog" data-dashboard-messages data-open-on-validation-error="{{ session('message_popup') || (old('message_popup') && $errors->any()) ? 'true' : 'false' }}" aria-labelledby="dashboard-messages-title">
   <section class="dashboard-messages-card">
     <header><div><p class="dashboard-messages-eyebrow">CRM INBOX</p><h2 id="dashboard-messages-title">Scroll Bar Message</h2></div><button type="button" class="icon-button" data-dashboard-messages-close aria-label="Close messages">×</button></header>
     @if(auth()->user()->isAdmin())
@@ -90,7 +82,7 @@
     @if(auth()->user()->isAdmin())
       <section class="dashboard-sent-messages"><h3>Message History</h3>
         @forelse($dashboardBroadcasts as $broadcast)
-          <article><div>@if(filled($broadcast->title))<strong>{{ $broadcast->title }}</strong>@endif<p>{{ $broadcast->message }}</p><small>{{ $broadcast->recipient_count }} recipients · {{ $broadcast->created_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</small></div><details><summary class="button secondary">Edit</summary><form method="POST" action="{{ route('broadcasts.update', $broadcast) }}">@csrf @method('PUT')<label>Title<input name="title" maxlength="120" value="{{ $broadcast->title }}"></label><label>Message<textarea name="message" rows="3" maxlength="2000" required>{{ $broadcast->message }}</textarea></label><button class="button primary">Save changes</button></form></details><form method="POST" action="{{ route('broadcasts.resend', $broadcast) }}" onsubmit="return confirm('Resend this message to its active original recipients?')">@csrf<button class="button secondary">Resend</button></form><form method="POST" action="{{ route('broadcasts.destroy', $broadcast) }}" onsubmit="return confirm('Delete this sent message for every recipient?')">@csrf @method('DELETE')<button class="button secondary">Delete</button></form></article>
+          <article><div>@if(filled($broadcast->title))<strong>{{ $broadcast->title }}</strong>@endif<p>{{ $broadcast->message }}</p><div class="dashboard-message-meta"><small>{{ $broadcast->recipient_count }} recipients · {{ $broadcast->created_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</small><span class="dashboard-message-status {{ $broadcast->recalled_at ? 'is-dismissed' : 'is-ongoing' }}">{{ $broadcast->recalled_at ? 'Dismissed' : 'Ongoing' }}</span></div></div><details><summary class="button secondary">Edit</summary><form method="POST" action="{{ route('broadcasts.update', $broadcast) }}">@csrf @method('PUT')<label>Title<input name="title" maxlength="120" value="{{ $broadcast->title }}"></label><label>Message<textarea name="message" rows="3" maxlength="2000" required>{{ $broadcast->message }}</textarea></label><button class="button primary">Save changes</button></form></details><form method="POST" action="{{ route('broadcasts.resend', $broadcast) }}" onsubmit="return confirm('Resend this message to its active original recipients?')">@csrf<button class="button secondary">Resend</button></form><form method="POST" action="{{ route('broadcasts.destroy', $broadcast) }}" onsubmit="return confirm('Delete this sent message for every recipient?')">@csrf @method('DELETE')<button class="button secondary">Delete</button></form></article>
         @empty <p class="dashboard-sent-empty">No sent messages yet.</p>@endforelse
       </section>
     @endif
@@ -98,6 +90,7 @@
   <i class="dashboard-message-resize" data-message-resize="n" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="e" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="s" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="w" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="ne" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="nw" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="se" aria-hidden="true"></i><i class="dashboard-message-resize" data-message-resize="sw" aria-hidden="true"></i>
 </dialog>
 <style>.dashboard-messages-list{display:none!important}</style>
+@endif
 </div>
 <main id="main" class="dash-main">
     <div class="dash-heading"><div></div><div class="dash-overview-actions"><span class="dash-date">{{ now('Asia/Kolkata')->format('l, d M Y') }}</span><button type="button" class="dash-chart-toggle" data-dashboard-chart-toggle aria-pressed="false" aria-label="Show pie chart view" title="Show pie chart view"><x-icon name="chart" size="17"/></button></div></div>

@@ -29,7 +29,8 @@
 
         <section class="storage-modules" id="storage-modules" aria-label="CRM modules">
             @foreach($modules as $module)
-                <a class="storage-module" href="{{ $module['url'] }}" title="Open {{ $module['label'] }}">
+                @php($moduleUrl = request()->boolean('embed') ? $module['url'].(str_contains($module['url'], '?') ? '&' : '?').'embed=1' : $module['url'])
+                <a class="storage-module" href="{{ $moduleUrl }}" title="Open {{ $module['label'] }}">
                     <span class="storage-module-icon"><x-icon :name="$module['icon']" size="20"/></span>
                     <div><h2>{{ $module['label'] }}</h2><p>{{ number_format($module['count']) }} {{ $module['count'] === 1 ? 'record' : 'records' }}@if(isset($module['bytes'])) · {{ $formatBytes($module['bytes']) }}@endif</p></div>
                 </a>

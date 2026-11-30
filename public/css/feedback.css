@@ -81,3 +81,35 @@ dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
 .rate-list-table tbody td{padding-top:9px;padding-bottom:9px;line-height:1.4}
 .rate-list-table .row-actions .icon-button,.rate-list-table .row-actions .button{min-height:32px;height:32px;min-width:32px;width:32px;padding:6px}
 .rate-list-table .row-actions{gap:6px}
+
+/* Keep the embedded notification workspace focused on its content. */
+.workspace-embedded .notifications-page{display:grid;gap:10px}
+.workspace-embedded .notifications-page .page-heading{margin:0;min-height:0}
+.workspace-embedded .notifications-page .page-heading .eyebrow{margin-bottom:2px;font-size:11px;letter-spacing:.14em}
+.workspace-embedded .notifications-page .page-heading h1{margin:0;font-size:28px;line-height:1.12}
+.workspace-embedded .notifications-page .page-heading .count{padding:5px 9px;font-size:12px}
+.workspace-embedded .notifications-page .access-shortcuts{gap:8px;margin:0}
+.workspace-embedded .notifications-page .access-shortcuts .button,
+.workspace-embedded .notifications-page .notification-tabs .button,
+.workspace-embedded .notifications-page .notification-tools>.button,
+.workspace-embedded .notifications-page .notification-tools form>.button,
+.workspace-embedded .notifications-page .notification-sound-form .button{min-height:36px;padding:7px 14px}
+.workspace-embedded .notification-sound-form{margin:0}
+.workspace-embedded .notifications-page .panel{margin:0}
+.workspace-embedded .notifications-page .notification-tools{padding:11px 16px;gap:8px}
+.workspace-embedded .notifications-page .notification-tabs{gap:7px}
+.workspace-embedded .notifications-page .notification-item{gap:12px;padding:14px 18px}
+.workspace-embedded .notifications-page .notification-symbol{width:32px;height:32px;border-radius:8px}
+.workspace-embedded .notifications-page .notification-title{gap:8px}
+.workspace-embedded .notifications-page .notification-title h2{font-size:16px;line-height:1.25}
+.workspace-embedded .notifications-page .notification-copy p{margin:4px 0;font-size:13px;line-height:1.45}
+.workspace-embedded .notifications-page .notification-copy time{margin-bottom:8px;font-size:11px}
+.workspace-embedded .notifications-page .notification-copy .row-actions{gap:7px}
+.workspace-embedded .notifications-page .notification-copy .row-actions .button{min-height:33px;padding:6px 12px}
+.workspace-embedded .notifications-page .table-footer{padding:9px 16px;font-size:13px}
+@media(max-width:600px){
+  .workspace-embedded .notifications-page{gap:8px}
+  .workspace-embedded .notifications-page .page-heading h1{font-size:24px}
+  .workspace-embedded .notifications-page .notification-tools{padding:10px 12px}
+  .workspace-embedded .notifications-page .notification-item{padding:12px}
+}

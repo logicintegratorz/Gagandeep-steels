@@ -91,6 +91,9 @@ Route::middleware(['auth', 'session.limits', 'active.lead.call', 'crm.notificati
     Route::get('/products', [\App\Http\Controllers\ProductController::class, 'index'])->middleware('permission:products.view,products.create,products.edit')->name('products.index');
     Route::get('/products/create', [\App\Http\Controllers\ProductController::class, 'create'])->middleware('permission:products.create')->name('products.create');
     Route::post('/products', [\App\Http\Controllers\ProductController::class, 'store'])->middleware('permission:products.create')->name('products.store');
+    Route::get('/products/{product}/images/{image}', [\App\Http\Controllers\ProductController::class, 'image'])->middleware('permission:products.view,products.create,products.edit')->name('products.images.show');
+    Route::post('/products/{product}/images/{image}/primary', [\App\Http\Controllers\ProductController::class, 'selectImage'])->middleware('permission:products.edit')->name('products.images.primary');
+    Route::get('/products/{product}', [\App\Http\Controllers\ProductController::class, 'show'])->middleware('permission:products.view,products.create,products.edit')->name('products.show');
     Route::get('/products/{product}/edit', [\App\Http\Controllers\ProductController::class, 'edit'])->middleware('permission:products.edit')->name('products.edit');
     Route::get('/products/{product}/sizes', [\App\Http\Controllers\ProductSizeController::class, 'show'])->middleware('permission:products.view')->name('products.sizes');
     Route::post('/products/{product}/sizes', [\App\Http\Controllers\ProductSizeController::class, 'store'])->middleware('permission:products.view')->middleware('permission:products.edit')->name('products.sizes.store');
@@ -125,7 +128,7 @@ Route::middleware(['auth', 'session.limits', 'active.lead.call', 'crm.notificati
     Route::post('/notifications/send', [\App\Http\Controllers\NotificationBroadcastController::class, 'store'])->middleware('throttle:10,1')->name('broadcasts.store');
     Route::get('/notifications/sent', [\App\Http\Controllers\NotificationBroadcastController::class, 'index'])->name('broadcasts.index');
     Route::post('/notifications/sent/{broadcast}/recall', [\App\Http\Controllers\NotificationBroadcastController::class, 'recall'])->name('broadcasts.recall');
-    Route::post('/notifications/sent/{broadcast}/resend', [\App\Http\Controllers\NotificationBroadcastController::class, 'resend'])->middleware('throttle:10,1')->name('broadcasts.resend');
+    Route::post('/notifications/sent/{broadcast}/resend', [\App\Http\Controllers\NotificationBroadcastController::class, 'resend'])->name('broadcasts.resend');
     Route::put('/notifications/sent/{broadcast}', [\App\Http\Controllers\NotificationBroadcastController::class, 'update'])->name('broadcasts.update');
     Route::delete('/notifications/sent/{broadcast}', [\App\Http\Controllers\NotificationBroadcastController::class, 'destroy'])->name('broadcasts.destroy');
     Route::post('/notifications/sound', [\App\Http\Controllers\NotificationController::class, 'sound'])->name('notifications.sound');

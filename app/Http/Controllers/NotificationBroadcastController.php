@@ -70,12 +70,12 @@ final class NotificationBroadcastController
             if (!$existing) throw $exception;
             return $this->alreadySent($request,$existing);
         }
-        return back()->with('success','Message sent to '.$count.' active '.($count===1?'user.':'users.'));
+        return back()->with('success','Message sent to '.$count.' active '.($count===1?'user.':'users.'))->with('message_popup', true);
     }
     private function alreadySent(Request $request, NotificationBroadcast $broadcast)
     {
         abort_unless($broadcast->sender_id===$request->user()->id,403);
-        return redirect()->route('notifications.index')->with('status','This notification was already sent. No duplicate was created.');
+        return back()->with('status','This notification was already sent. No duplicate was created.')->with('message_popup', true);
     }
     public function index(Request $request)
     {
@@ -87,7 +87,7 @@ final class NotificationBroadcastController
     {
         $this->requireAdministrator($request);
         NotificationBroadcast::whereKey($broadcast->id)->whereNull('recalled_at')->update(['recalled_at'=>now()]);
-        return back()->with('success','Notification recalled. It is no longer visible in recipients’ inboxes.');
+        return back()->with('success','Notification recalled. It is no longer visible in recipients’ inboxes.')->with('message_popup', true);
     }
     public function update(Request $request, NotificationBroadcast $broadcast)
     {
@@ -105,7 +105,7 @@ final class NotificationBroadcastController
                 'title'=>$data['title'], 'message'=>'From '.($broadcast->sender?->name ?: 'Administrator').': '.$data['message'], 'updated_at'=>now(),
             ]);
         });
-        return back()->with('success', 'Sent message updated for all recipients.');
+        return back()->with('success', 'Sent message updated for all recipients.')->with('message_popup', true);
     }
     public function destroy(Request $request, NotificationBroadcast $broadcast)
     {
@@ -114,27 +114,39 @@ final class NotificationBroadcastController
             CrmNotification::where('broadcast_id', $broadcast->id)->delete();
             $broadcast->delete();
         });
-        return back()->with('success', 'Sent message and its delivery records were deleted.');
+        return back()->with('success', 'Sent message and its delivery records were deleted.')->with('message_popup', true);
     }
     public function resend(Request $request, NotificationBroadcast $broadcast)
     {
         $this->requireAdministrator($request);
         $ids = User::where('active', true)->whereIn('id', $broadcast->deliveries()->pluck('user_id'))->orderBy('id')->pluck('id');
-        if ($ids->isEmpty()) return back()->withErrors(['message'=>'This message has no active original recipients to resend to.']);
+        if ($ids->isEmpty()) return back()->withErrors(['message'=>'This message has no active original recipients to resend to.'])->with('message_popup', true);
 
         DB::transaction(function () use ($request, $broadcast, $ids) {
-            $resent = NotificationBroadcast::create([
-                'sender_id'=>$request->user()->id, 'submission_key'=>(string) \Illuminate\Support\Str::uuid(),
-                'title'=>$broadcast->title, 'message'=>$broadcast->message, 'audience'=>'users', 'recipient_count'=>$ids->count(),
+            // A resend reactivates the same broadcast. Keeping one record makes
+            // Message History accurate and avoids creating duplicate entries.
+            // Previous deliveries are hidden and one fresh delivery is created
+            // per original recipient so the resend appears as a new message.
+            $sentAt = now();
+            $broadcast->update(['recalled_at'=>null, 'recipient_count'=>$ids->count()]);
+            CrmNotification::where('broadcast_id', $broadcast->id)->whereIn('user_id', $ids)->update([
+                'dismissed_at'=>$sentAt,
+                'updated_at'=>$sentAt,
             ]);
             foreach ($ids->chunk(300) as $chunk) {
                 CrmNotification::insert($chunk->map(fn($id)=>[
-                    'user_id'=>$id, 'broadcast_id'=>$resent->id, 'title'=>$resent->title,
-                    'message'=>'From '.$request->user()->name.': '.$resent->message, 'permission'=>null,
-                    'read_at'=>null, 'created_at'=>now(), 'updated_at'=>now(),
+                    'user_id'=>$id,
+                    'broadcast_id'=>$broadcast->id,
+                    'title'=>$broadcast->title,
+                    'message'=>'From '.$request->user()->name.': '.$broadcast->message,
+                    'permission'=>null,
+                    'read_at'=>null,
+                    'dismissed_at'=>null,
+                    'created_at'=>$sentAt,
+                    'updated_at'=>$sentAt,
                 ])->all());
             }
         });
-        return back()->with('success', 'Message resent to '.$ids->count().' active '.($ids->count() === 1 ? 'user.' : 'users.'));
+        return back()->with('success', 'Message resent to '.$ids->count().' active '.($ids->count() === 1 ? 'user.' : 'users.').' The existing history entry was updated.')->with('message_popup', true);
     }
 }

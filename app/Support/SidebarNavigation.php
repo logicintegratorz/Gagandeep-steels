@@ -28,12 +28,10 @@ final class SidebarNavigation
             'sizes' => ['label' => 'All sizes', 'icon' => 'box'],
             'add-product' => ['label' => 'Add product', 'icon' => 'plus'],
             'rates' => ['label' => 'Freight rates', 'icon' => 'route'],
-            'transporters' => ['label' => 'Transporters', 'icon' => 'truck'],
             'access' => ['label' => 'Users & Permissions', 'icon' => 'users'],
             'storage' => ['label' => 'Storage overview', 'icon' => 'box'],
             'screen-time' => ['label' => 'Screen time report', 'icon' => 'task-list'],
             'chat' => ['label' => 'Team chat', 'icon' => 'chat'],
-            'notifications' => ['label' => 'Notifications', 'icon' => 'bell'],
             'account' => ['label' => 'My account', 'icon' => 'lock'],
         ];
         if (!Schema::hasTable('sidebar_item_orders')) return $definitions;
@@ -82,12 +80,10 @@ final class SidebarNavigation
             'sizes' => [$user->allows('products.view'), route('sizes.index'), request()->routeIs('sizes.index')],
             'add-product' => [$user->allows('products.create'), route('products.create'), request()->routeIs('products.create')],
             'rates' => [$user->allows('rates.view'), route('rates.index'), request()->routeIs('rates.*')],
-            'transporters' => [$user->allows('transporters.view'), route('transporters.index'), request()->routeIs('transporters.*')],
             'access' => [$user->allows('users.view') || $user->allows('roles.view'), route('access.index'), request()->routeIs('access.*','users.*','roles.*')],
             'storage' => [$user->isAdmin() || $user->allows('reports.storage'), route('storage.index'), request()->routeIs('storage.*')],
             'screen-time' => [$user->isAdmin() || $user->allows('reports.screen_time'), route('screen-time.index'), request()->routeIs('screen-time.*')],
             'chat' => [$user->allows('workspace.chat') || $leads, route('chat.index'), request()->routeIs('chat.*')],
-            'notifications' => [true, route('notifications.index'), request()->routeIs('notifications.*','broadcasts.*')],
             'account' => [true, route('account.index'), request()->routeIs('account.*')],
         ];
 

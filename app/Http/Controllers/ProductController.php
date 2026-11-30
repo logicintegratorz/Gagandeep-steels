@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 use App\Models\{Product, ProductPriceLog};
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{DB, Storage};
+use Illuminate\Support\Facades\{DB, Schema, Storage};
 use Illuminate\Validation\{Rule, ValidationException};
 use Illuminate\Database\UniqueConstraintViolationException;
 
@@ -102,12 +102,30 @@ final class ProductController
         if (filled($filters['to'] ?? null)) $query->whereDate($basis, '<=', $filters['to']);
         return view('products.logs', ['logs'=>$query->orderBy('product_name')->orderBy('product_id')->orderBy('company')->orderByDesc('changed_at')->orderByDesc('id')->paginate(50)->withQueryString(), 'filters'=>$filters]);
     }
-    public function create() { return view('products.form', ['product' => null, 'price' => null]); }
+    public function create() { return view('products.form', ['product' => null, 'price' => null, 'productImages' => collect()]); }
+    public function show(Product $product)
+    {
+        $productImages = collect();
+        if ($this->productImagesAvailable()) {
+            $this->syncLegacyImage($product);
+            $productImages = $product->images()->get();
+        }
+        return view('products.show', [
+            'product' => $product,
+            'productImages' => $productImages,
+            'prices' => $product->prices()->where('removed', false)->orderByDesc('effective_date')->orderByDesc('id')->get(),
+        ]);
+    }
     public function edit(Request $request, Product $product)
     {
         $request->validate(['price' => ['nullable', 'integer', 'min:1']]);
         $price = $request->filled('price') ? $product->prices()->findOrFail($request->integer('price')) : $product->prices()->orderByDesc('effective_date')->orderByDesc('id')->first();
-        return view('products.form', ['product' => $product, 'price' => $price, 'activities' => \App\Models\ProductSizeActivity::where('product_id', $product->id)->orderByDesc('id')->get(), 'sizes' => \App\Models\ProductSize::where('product_id', $product->id)->where('company', $price?->company ?? '')->orderBy('size')->get()]);
+        $productImages = collect();
+        if ($this->productImagesAvailable()) {
+            $this->syncLegacyImage($product);
+            $productImages = $product->images()->get();
+        }
+        return view('products.form', ['product' => $product, 'price' => $price, 'productImages' => $productImages, 'activities' => \App\Models\ProductSizeActivity::where('product_id', $product->id)->orderByDesc('id')->get(), 'sizes' => \App\Models\ProductSize::where('product_id', $product->id)->where('company', $price?->company ?? '')->orderBy('size')->get()]);
     }
     public function store(Request $request) { return $this->save($request); }
     public function update(Request $request, Product $product) { return $this->save($request, $product); }
@@ -131,24 +149,44 @@ final class ProductController
             'purchase_price' => ['nullable','string'],
             'retail_price' => ['nullable','string'],
             'picture' => ['nullable','file','image','mimes:jpg,jpeg,png,gif','max:2048','dimensions:max_width=6000,max_height=6000'],
+            'pictures' => ['nullable','array','max:10'],
+            'pictures.*' => ['file','image','mimes:jpg,jpeg,png,gif','max:2048','dimensions:max_width=6000,max_height=6000'],
+            'selected_image_id' => ['nullable','integer'],
+            'selected_new_picture' => ['nullable','integer','min:0','max:9'],
             'version' => [$product ? 'required' : 'nullable','integer','min:1'],
         ]);
         $data['company'] = $data['company'] ?? '';
         $data['purchase_price'] = $data['purchase_price'] ?? null;
-        $path = null;
-        $oldPath = null;
+        if (($request->hasFile('pictures') || $request->hasFile('picture') || filled($data['selected_image_id'] ?? null)) && !$this->productImagesAvailable()) {
+            throw ValidationException::withMessages(['pictures' => 'Run php artisan migrate before adding multiple product images.']);
+        }
+        $paths = [];
         try {
-            if ($request->hasFile('picture')) {
-                $path = $request->file('picture')->store('product-pictures', 'local');
-                if (!$path) throw ValidationException::withMessages(['picture' => 'The picture could not be saved. Please try again.']);
+            $uploads = $request->file('pictures', []);
+            if ($request->hasFile('picture')) $uploads[] = $request->file('picture');
+            foreach ($uploads as $upload) {
+                $path = $upload->store('product-pictures', 'local');
+                if (!$path) throw ValidationException::withMessages(['pictures' => 'An image could not be saved. Please try again.']);
+                $paths[] = $path;
             }
-            DB::transaction(function () use ($request, $product, $data, $path, &$oldPath) {
+            DB::transaction(function () use ($request, $product, $data, $paths) {
                 $current = $product ? Product::whereKey($product->id)->lockForUpdate()->firstOrFail() : new Product;
                 if ($product && $current->version !== (int) $data['version']) throw ValidationException::withMessages(['version' => 'This product changed elsewhere. Reopen it before saving.']);
-                $current->fill(collect($data)->except(['company','effective_date','purchase_price','retail_price','picture','version'])->all());
-                if ($path) { $oldPath = $current->picture_path; $current->picture_path = $path; }
+                $current->fill(collect($data)->except(['company','effective_date','purchase_price','retail_price','picture','pictures','selected_image_id','selected_new_picture','version'])->all());
                 if ($product) $current->version++;
                 $current->save();
+                $this->syncLegacyImage($current);
+                $newImages = collect($paths)->map(fn ($path) => $current->images()->create(['path' => $path, 'selected' => false]));
+                $selected = null;
+                if (filled($data['selected_image_id'] ?? null)) $selected = $current->images()->whereKey($data['selected_image_id'])->first();
+                if (!$selected && array_key_exists((int) ($data['selected_new_picture'] ?? -1), $newImages->all())) $selected = $newImages->get((int) $data['selected_new_picture']);
+                if (!$selected && !$current->picture_path && $newImages->isNotEmpty()) $selected = $newImages->first();
+                if ($selected) {
+                    $current->images()->update(['selected' => false]);
+                    $selected->update(['selected' => true]);
+                    $current->picture_path = $selected->path;
+                    $current->save();
+                }
                 $price = $current->prices()->firstOrNew(['company' => $data['company'], 'effective_date' => $data['effective_date']]);
                 $existing = $price->exists;
                 $previous = $existing ? clone $price : $current->prices()->where('company', $data['company'])->whereDate('effective_date', '<=', $data['effective_date'])->orderByDesc('effective_date')->first();
@@ -166,16 +204,44 @@ final class ProductController
                 $price->save();
             });
         } catch (\Throwable $error) {
-            if ($path) Storage::disk('local')->delete($path);
+            foreach ($paths as $path) Storage::disk('local')->delete($path);
             if ($error instanceof UniqueConstraintViolationException) throw ValidationException::withMessages(['item_code' => 'This item ID already exists.']);
             throw $error;
         }
-        if ($oldPath) Storage::disk('local')->delete($oldPath);
         return redirect()->route('products.index')->with('success', $product ? 'Product and dated price updated.' : 'Product added. Its price is available on the Rates page.');
     }
     public function picture(Product $product)
     {
         abort_unless($product->picture_path && Storage::disk('local')->exists($product->picture_path), 404);
         return response()->file(Storage::disk('local')->path($product->picture_path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+    public function image(Product $product, \App\Models\ProductImage $image)
+    {
+        abort_unless($image->product_id === $product->id && Storage::disk('local')->exists($image->path), 404);
+        return response()->file(Storage::disk('local')->path($image->path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+    public function selectImage(Product $product, \App\Models\ProductImage $image)
+    {
+        abort_unless($image->product_id === $product->id, 404);
+        DB::transaction(function () use ($product, $image) {
+            $current = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $current->images()->update(['selected' => false]);
+            $current->images()->whereKey($image->id)->update(['selected' => true]);
+            $current->picture_path = $image->path;
+            $current->version++;
+            $current->save();
+        });
+        return back()->with('success', 'Primary product image updated.');
+    }
+    private function syncLegacyImage(Product $product): void
+    {
+        if (!$this->productImagesAvailable()) return;
+        if ($product->picture_path && !$product->images()->where('path', $product->picture_path)->exists()) {
+            $product->images()->create(['path' => $product->picture_path, 'selected' => true]);
+        }
+    }
+    private function productImagesAvailable(): bool
+    {
+        return Schema::hasTable('product_images');
     }
 }

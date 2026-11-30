@@ -20,20 +20,7 @@
                 <button type="button" disabled title="Call workspace is coming soon"><x-icon name="phone"/><span>Call</span></button>
             @endif
         </nav>
-        @php
-            $workspaceAccountParts = preg_split('/\s+/', trim((string) auth()->user()->name), -1, PREG_SPLIT_NO_EMPTY);
-            $workspaceAccountInitials = mb_strtoupper(mb_substr($workspaceAccountParts[0] ?? 'U', 0, 1) . (count($workspaceAccountParts) > 1 ? mb_substr($workspaceAccountParts[array_key_last($workspaceAccountParts)], 0, 1) : ''));
-        @endphp
-        <div class="workspace-global-account">
-            <x-notification-bell/>
-            <span class="workspace-global-avatar" aria-label="{{ auth()->user()->name }}">
-                @if(auth()->user()->avatar_url)
-                    <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
-                @else
-                    {{ $workspaceAccountInitials }}
-                @endif
-            </span>
-        </div>
+        <x-workspace-account-menu/>
     </div>
     <div class="workspace-global-welcome">
         <span><x-icon name="bell" size="15"/> Hi, {{ auth()->user()->name }}</span>

@@ -24,7 +24,5 @@
         @endforeach
     </nav>
     @if(auth()->user()->isAdmin())<a class="sidebar-settings-link {{ request()->is('settings') ? 'nav-active' : 'nav-link' }}" href="{{ url('/settings') }}"><x-icon name="menu"/><span>Settings</span></a>@endif
-    <div class="profile"><span class="avatar">@if(auth()->user()->avatar_url)<img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">@else{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}@endif</span><div>{{ auth()->user()->name }}<small>{{ auth()->user()->role->name }}</small></div></div>
-    <form method="POST" action="{{ route('logout') }}" class="logout-form">@csrf<button type="submit" class="button secondary">Sign out</button></form>
 </aside>
 <button type="button" class="nav-backdrop" aria-label="Close navigation" tabindex="-1" hidden></button>

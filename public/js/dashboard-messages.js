@@ -2,6 +2,17 @@
   const dialog = document.querySelector('[data-dashboard-messages]');
   const opener = document.querySelector('[data-dashboard-messages-open]');
   if (!dialog || !opener) return;
+  const restoreKey = 'crm.messages-popup.restore';
+  const keepPopupOpen = () => {
+    try { sessionStorage.setItem(restoreKey, '1'); } catch {}
+  };
+  const restorePopup = (() => {
+    try {
+      const shouldRestore = sessionStorage.getItem(restoreKey) === '1';
+      sessionStorage.removeItem(restoreKey);
+      return shouldRestore;
+    } catch { return false; }
+  })();
 
   const openDialog = () => {
     // Each fresh open starts at the intended compact default size; the user
@@ -24,7 +35,7 @@
     });
   };
   opener.addEventListener('click', openDialog);
-  if (dialog.dataset.openOnValidationError === 'true') openDialog();
+  if (dialog.dataset.openOnValidationError === 'true' || restorePopup) openDialog();
   const dialogHeader = dialog.querySelector('.dashboard-messages-card > header');
   dialogHeader?.addEventListener('pointerdown', event => {
     if (event.target.closest('button, input, textarea, select, a, summary')) return;
@@ -86,7 +97,19 @@
     });
   };
   dialog.querySelectorAll('[data-message-resize]').forEach(resizePopup);
-  dialog.querySelectorAll('[data-dashboard-messages-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
+  dialog.querySelectorAll('[data-dashboard-messages-close]').forEach(button => button.addEventListener('click', () => {
+    try { sessionStorage.removeItem(restoreKey); } catch {}
+    dialog.close();
+  }));
+  // Keep non-destructive actions immediate; destructive deletion is confirmed below.
+  dialog.querySelectorAll('form[onsubmit]').forEach(form => form.removeAttribute('onsubmit'));
+  const confirmDeletion = form => form.addEventListener('submit', event => {
+    if (!window.confirm('Delete this message permanently? This action cannot be undone.')) event.preventDefault();
+  });
+  // Every form action inside the popup restores it after the response reloads.
+  dialog.addEventListener('submit', event => {
+    if (!event.defaultPrevented) keepPopupOpen();
+  });
   dialog.addEventListener('click', event => {
     dialog.querySelectorAll('details[open]').forEach(panel => {
       if (!panel.contains(event.target)) panel.removeAttribute('open');
@@ -139,6 +162,7 @@
       if (submit) submit.textContent = 'Update';
       composer.querySelector('.dashboard-recipient-picker')?.setAttribute('hidden', '');
       titleInput.focus();
+      window.crmToast?.('Message loaded for editing.', 'status');
     });
   });
 
@@ -176,7 +200,7 @@
       selectedRows.forEach(item => item.checkbox.addEventListener('change', syncBulkDelete));
       bulkDelete.addEventListener('click', async () => {
         const selected = selectedRows.filter(item => item.checkbox.checked);
-        if (!selected.length || !window.confirm(`Delete ${selected.length} selected message${selected.length === 1 ? '' : 's'}?`)) return;
+        if (!selected.length) return;
         bulkDelete.disabled = true;
         try {
           const deletedTargets = new Set();
@@ -192,10 +216,11 @@
             });
             if (!response.ok) throw new Error('Could not delete every selected message.');
           }
+          keepPopupOpen();
           window.location.reload();
         } catch (error) {
           bulkDelete.disabled = false;
-          window.alert(error.message || 'Selected messages could not be deleted.');
+          window.crmToast?.(error.message || 'Selected messages could not be deleted.', 'error');
         }
       });
     }
@@ -203,6 +228,18 @@
 
   const sentMessages = dialog.querySelector('.dashboard-sent-messages');
   if (sentMessages) {
+    const actionIcons = {
+      edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5 4 4M4 20l4.7-1L20 7.7a2.8 2.8 0 0 0-4-4L4.7 15z"/></svg>',
+      resend: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>',
+      dismiss: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 8 8 8"/></svg>',
+      delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>',
+    };
+    const setActionIcon = (button, icon, label) => {
+      if (!button) return;
+      button.innerHTML = actionIcons[icon];
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    };
     const sentRows = [...sentMessages.querySelectorAll('article')].map(article => {
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
@@ -215,17 +252,20 @@
       if (deleteForm) {
         resendForm.dataset.sentResend = 'true';
         deleteForm.dataset.sentDelete = 'true';
+        setActionIcon(article.querySelector(':scope > details > summary'), 'edit', 'Edit message');
+        setActionIcon(resendForm.querySelector('button'), 'resend', 'Resend message');
+        setActionIcon(deleteForm.querySelector('button'), 'delete', 'Delete message');
+        confirmDeletion(deleteForm);
         const dismissForm = document.createElement('form');
         dismissForm.method = 'POST';
         dismissForm.action = `${deleteForm.action}/recall`;
         dismissForm.dataset.sentDismiss = 'true';
-        dismissForm.onsubmit = () => window.confirm('Dismiss this message from recipients’ inboxes?');
         const token = document.querySelector('meta[name="csrf-token"]')?.content;
         if (token) dismissForm.innerHTML = `<input type="hidden" name="_token" value="${token}">`;
         const dismissButton = document.createElement('button');
         dismissButton.type = 'submit';
         dismissButton.className = 'button secondary';
-        dismissButton.textContent = 'Dismiss';
+        setActionIcon(dismissButton, 'dismiss', 'Disable message');
         dismissForm.append(dismissButton);
         // Keep the destructive delete action as the final action in every row.
         article.insertBefore(dismissForm, deleteForm);
@@ -261,9 +301,10 @@
         sync();
       });
       sentRows.forEach(item => item.checkbox.addEventListener('change', sync));
-      const submitSelected = async (kind, confirmation) => {
+      const submitSelected = async kind => {
         const selected = sentRows.filter(item => item.checkbox.checked);
-        if (!selected.length || !window.confirm(confirmation.replace('{count}', selected.length))) return;
+        if (!selected.length) return;
+        if (kind === 'delete' && !window.confirm(`Delete ${selected.length} selected message${selected.length === 1 ? '' : 's'} permanently? This action cannot be undone.`)) return;
         resendButton.disabled = true;
         deleteButton.disabled = true;
         try {
@@ -272,15 +313,16 @@
             const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
             if (!response.ok) throw new Error(`Could not ${kind} every selected message.`);
           }
+          keepPopupOpen();
           window.location.reload();
         } catch (error) {
           resendButton.disabled = false;
           deleteButton.disabled = false;
-          window.alert(error.message || 'Selected messages could not be updated.');
+          window.crmToast?.(error.message || 'Selected messages could not be updated.', 'error');
         }
       };
-      resendButton.addEventListener('click', () => submitSelected('resend', 'Resend {count} selected message(s)?'));
-      deleteButton.addEventListener('click', () => submitSelected('delete', 'Delete {count} selected message(s) for every recipient?'));
+      resendButton.addEventListener('click', () => submitSelected('resend'));
+      deleteButton.addEventListener('click', () => submitSelected('delete'));
     }
   }
 
