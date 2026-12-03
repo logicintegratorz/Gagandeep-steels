@@ -9,6 +9,11 @@
             <a class="settings-link" href="{{ route('products.logs', ['embed' => 1]) }}" target="settings-workspace"><x-icon name="document"/><span>Global Log Sheet</span></a>
             <a class="settings-link" href="{{ route('notifications.index', ['embed' => 1]) }}" target="settings-workspace"><x-icon name="bell"/><span>Notifications</span></a>
             <a class="settings-link" href="{{ route('account.index', ['embed' => 1]) }}" target="settings-workspace"><x-icon name="lock"/><span>My Account</span></a>
+            @if(auth()->user()->isAdmin())
+                <a class="settings-link" href="{{ route('leads.job-roles', ['embed' => 1]) }}" target="settings-workspace"><x-icon name="users"/><span>Job Roles</span></a>
+                <a class="settings-link" href="{{ route('leads.settings', ['embed' => 1]) }}" target="settings-workspace"><x-icon name="menu"/><span>Lead settings</span></a>
+                <a class="settings-link" href="{{ route('leads.connections', ['embed' => 1]) }}" target="settings-workspace"><x-icon name="route"/><span>Lead connections</span></a>
+            @endif
         </nav>
         <div class="settings-workspace">
             <iframe name="settings-workspace" title="Settings content" data-settings-frame src="{{ route('sidebar-groups.index', ['embed' => 1]) }}"></iframe>

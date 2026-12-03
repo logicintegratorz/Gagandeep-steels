@@ -11,10 +11,11 @@ final class LeadController {
  private function owners(){return User::with('role')->where('active',true)->orderBy('name')->get()->filter(fn($u)=>$u->allows('leads.view'));}
  private function query(Request $r,bool $platformOnly=true){
   $r->validate(['q'=>'nullable|string|max:150','stage'=>['nullable',Rule::in(Lead::STAGES)],'owner'=>'nullable|integer','priority'=>['nullable',Rule::in(['Low','Normal','High'])],'job_role'=>['nullable',Rule::exists('job_roles','name')]]);
-  // The Leads workspace is reserved for incoming platform leads. The pipeline
-  // also shows manually saved contacts so a stage update is visible immediately.
+  // Leads are everything that has not been saved as a contact yet. This keeps
+  // manually created leads in the Leads workspace and direct/converted contacts
+  // in Contacts.
   $q=Lead::visibleTo($r->user())->with('owner')->withCount('workItems');
-  if($platformOnly)$q->whereNotNull('connection_id');
+  if($platformOnly)$q->whereNull('contact_saved_at');
   if($r->filled('q')) {$term='%'.str_replace(['!','%','_'],['!!','!%','!_'],trim($r->q)).'%';$q->where(fn($q)=>$q->whereRaw("name LIKE ? ESCAPE '!'",[$term])->orWhereRaw("company LIKE ? ESCAPE '!'",[$term])->orWhereRaw("phone LIKE ? ESCAPE '!'",[$term])->orWhereRaw("email LIKE ? ESCAPE '!'",[$term]));}
   foreach(['stage','priority'] as $field) if($r->filled($field)) $q->where($field,$r->input($field));
   if($r->filled('job_role'))$q->where('job_role',$r->input('job_role'));
@@ -138,20 +139,21 @@ final class LeadController {
   return view('leads.archived-untouched-show',['lead'=>$lead,'returnTo'=>route('leads.archived',collect($filters)->filter(fn($value)=>filled($value))->all())]);
  }
  private function save(Request $r,?Lead $lead=null){
-  $data=$r->validate(['name'=>'required|string|max:255','company'=>'nullable|string|max:255','phone'=>'nullable|string|max:60','alt_phone'=>'nullable|string|max:60','email'=>'nullable|email|max:255','website'=>'nullable|url:http,https|max:500','whatsapp'=>'nullable|string|max:60','location'=>'nullable|string|max:255','source'=>'nullable|string|max:100','category'=>'nullable|string|max:100','job_role'=>[$lead?'sometimes':'required','required',Rule::exists('job_roles','name')],'stage'=>['required',Rule::in(Lead::STAGES)],'priority'=>['required',Rule::in(['Low','Normal','High'])],'value'=>'nullable|numeric|min:0|max:9999999999999.99','notes'=>'nullable|string|max:20000','version'=>$lead?'required|integer':'nullable|integer']);
+  $data=$r->validate(['entry_type'=>['nullable',Rule::in(['lead','contact'])],'name'=>'required|string|max:255','company'=>'nullable|string|max:255','phone'=>'nullable|string|max:60','alt_phone'=>'nullable|string|max:60','email'=>'nullable|email|max:255','website'=>'nullable|url:http,https|max:500','whatsapp'=>'nullable|string|max:60','location'=>'nullable|string|max:255','source'=>'nullable|string|max:100','category'=>'nullable|string|max:100','job_role'=>[$lead?'sometimes':'required','required',Rule::exists('job_roles','name')],'stage'=>['required',Rule::in(Lead::STAGES)],'priority'=>['required',Rule::in(['Low','Normal','High'])],'value'=>'nullable|numeric|min:0|max:9999999999999.99','notes'=>'nullable|string|max:20000','version'=>$lead?'required|integer':'nullable|integer']);
+  $entryType=$data['entry_type'] ?? 'lead';
   $saved=DB::transaction(function()use($r,$lead,$data){
    $item=$lead?Lead::lockForUpdate()->findOrFail($lead->id):new Lead;
    if($lead){$this->access($r,$item);$this->version($item,$data['version']);}
-   $before=$item->getAttributes();unset($data['version']);$item->fill($data);
+   $before=$item->getAttributes();unset($data['version'],$data['entry_type']);$item->fill($data);
    [$item->identity_phone,$item->identity_profile]=LeadIdentity::keys($item->name,$item->company,$item->phone,$item->location);
-   if(!$lead){$item->contact_saved_at=now();$item->source='Manual contact';$item->created_by=$r->user()->id;$item->owner_id=$r->user()->id;}
+   if(!$lead){$item->contact_saved_at=($r->input('entry_type') ?? 'lead')==='contact'?now():null;$item->source=($r->input('entry_type') ?? 'lead')==='contact'?'Manual contact':'Manual lead';$item->created_by=$r->user()->id;$item->owner_id=$r->user()->id;}
    $item->version=($item->version??0)+1;$item->save();
    if(!$lead)LeadIdentity::attachPrevious($item);
    $changes=[];foreach($data as $key=>$value) if($lead && (string)($before[$key]??'')!==(string)$value) $changes[]=ucfirst($key).': '.($before[$key]??'—').' → '.($value??'—');
    $this->activity($r,$item,$lead?'Lead updated':'Lead created',implode("\n",$changes));return $item;
   });
-  if(!$lead)return redirect()->route('contacts.index')->with('success','Contact saved successfully.');
-  $isManualContact=$saved->connection_id===null && $saved->contact_saved_at!==null;
+  if(!$lead)return $entryType==='contact' ? redirect()->route('contacts.index')->with('success','Contact saved successfully.') : redirect()->route('leads.show',$saved)->with('success','Lead created successfully.');
+  $isManualContact=$saved->contact_saved_at!==null;
   return redirect()->route($isManualContact?'contacts.index':'leads.index')->with('success',$isManualContact?'Contact updated.':'Lead updated.');
  }
  public function assign(Request $r,Lead $lead){
@@ -193,15 +195,16 @@ final class LeadController {
  }
  public function stage(Request $r,Lead $lead){
   $this->access($r,$lead);$data=$r->validate(['stage'=>['required',Rule::in(Lead::STAGES)],'version'=>'required|integer','visit_key'=>'nullable|uuid','after_stage'=>['nullable',Rule::in(['new_list','edit','delete'])]]);
-  $item=DB::transaction(function()use($r,$lead,$data){$item=Lead::lockForUpdate()->findOrFail($lead->id);$this->access($r,$item);$this->version($item,$data['version']);if(!empty($data['after_stage']) && $item->stage===$data['stage'])throw \Illuminate\Validation\ValidationException::withMessages(['stage'=>'Choose a different stage before using that action.']);$stageChanged=$item->stage!==$data['stage'];if($stageChanged){$old=$item->stage;$item->stage=$data['stage'];$item->version++;$item->save();$this->activity($r,$item,'Stage changed',$old.' → '.$item->stage);}if($r->filled('visit_key')){$visit=$item->visits()->firstOrCreate(['session_key'=>$r->input('visit_key')],['user_id'=>$r->user()->id,'opened_at'=>now(),'last_seen_at'=>now()]);abort_unless($visit->user_id===$r->user()->id,403);$visit->stage_updated_at=now();$visit->save();}return $item;});
-  if(($data['after_stage'] ?? null)==='new_list' && $r->user()->allows('leads.lists'))return redirect(route('leads.lists',['lead_id'=>$item->id]).'#create-list')->with('success','Stage saved. You can now create a list.');
-  if(($data['after_stage'] ?? null)==='edit' && $r->user()->allows('leads.edit'))return redirect()->route('leads.edit',$item)->with('success','Stage saved. You can now edit this lead.');
-  if(($data['after_stage'] ?? null)==='delete' && $r->user()->allows('leads.delete'))return redirect()->route('leads.show',$item)->with('stage_cleared_lead',$item->id)->with('success','Stage saved. Review the lead before deleting it.');
-  if($r->expectsJson())return response()->json(['message'=>'Stage saved.','lead'=>['id'=>$item->id,'stage'=>$item->stage,'version'=>$item->version]]);
+  $result=DB::transaction(function()use($r,$lead,$data){$item=Lead::lockForUpdate()->findOrFail($lead->id);$this->access($r,$item);$this->version($item,$data['version']);if(!empty($data['after_stage']) && $item->stage===$data['stage'])throw \Illuminate\Validation\ValidationException::withMessages(['stage'=>'Choose a different stage before using that action.']);$stageChanged=$item->stage!==$data['stage'];$contactCreated=false;if($stageChanged){$old=$item->stage;$item->stage=$data['stage'];$item->version++;$item->save();$this->activity($r,$item,'Stage changed',$old.' → '.$item->stage);if($item->stage==='Won' && !$item->activities()->where('action','Contact created')->exists()){$this->createContactFromLead($r,$item);$contactCreated=true;}}if($r->filled('visit_key')){$visit=$item->visits()->firstOrCreate(['session_key'=>$r->input('visit_key')],['user_id'=>$r->user()->id,'opened_at'=>now(),'last_seen_at'=>now()]);abort_unless($visit->user_id===$r->user()->id,403);$visit->stage_updated_at=now();$visit->save();}return ['item'=>$item,'contact_created'=>$contactCreated];});
+  $item=$result['item'];$contactCreated=$result['contact_created'];$message=$contactCreated?'Lead marked Won and converted to a contact.':'Stage saved.';
+  if(($data['after_stage'] ?? null)==='new_list' && $r->user()->allows('leads.lists'))return redirect(route('leads.lists',['lead_id'=>$item->id]).'#create-list')->with('success',$message.' You can now create a list.');
+  if(($data['after_stage'] ?? null)==='edit' && $r->user()->allows('leads.edit'))return redirect()->route('leads.edit',$item)->with('success',$message.' You can now edit this lead.');
+  if(($data['after_stage'] ?? null)==='delete' && $r->user()->allows('leads.delete'))return redirect()->route('leads.show',$item)->with('stage_cleared_lead',$item->id)->with('success',$message.' Review the lead before deleting it.');
+  if($r->expectsJson())return response()->json(['message'=>$message,'lead'=>['id'=>$item->id,'stage'=>$item->stage,'version'=>$item->version]]);
   $stageIndex=array_search($item->stage,Lead::STAGES,true);
   $newer=Lead::visibleTo($r->user())->where('stage',$item->stage)->where('id','>',$item->id)->count();
   $url=route('leads.pipeline',['stage_page_'.$stageIndex=>intdiv($newer,10)+1,'highlight'=>$item->id]).'#stage-'.\Illuminate\Support\Str::slug($item->stage);
-  return redirect($url)->with('success','Stage saved. Lead is shown in Pipeline.');
+  return redirect($url)->with('success',$message.' Lead is shown in Pipeline.');
  }
  public function work(Request $r){
   $r->validate(['kind'=>['nullable',Rule::in(['Task','Follow-up','Reminder'])],'status'=>['nullable',Rule::in(['Pending','Completed','Cancelled','Overdue','Today'])],'q'=>'nullable|string|max:150']);
@@ -257,7 +260,16 @@ final class LeadController {
   return back()->with('success','Task updated.');
  }
  public function taskAttachment(Request $r,LeadWorkItem $item){$this->workAccess($r,$item);abort_unless($item->kind==='Task',404);$data=$r->validate(['attachment'=>'required|file|max:5120|mimes:jpg,jpeg,png,gif,webp,mp4,mov,pdf,doc,docx,xls,xlsx,ppt,pptx,txt']);if($item->attachment_path)Storage::delete($item->attachment_path);$file=$data['attachment'];$item->attachment_path=$file->store('task-attachments');$item->attachment_name=$file->getClientOriginalName();$item->attachment_mime=$file->getMimeType();$item->attachment_size=$file->getSize();$item->version++;$item->save();return back()->with('success','Task attachment added.');}
- public function saveContact(Request $r,Lead $lead){$this->access($r,$lead);return redirect()->route('leads.create')->with('status','Create a new contact through the Add Contact form. Platform leads stay in the lead workspace.');}
+ private function createContactFromLead(Request $r,Lead $source):Lead{
+  $contact=$source->replicate(['connection_id','external_id','archived_external_id','contact_saved_at','created_by','created_at','updated_at','deleted_at','version','claimed_by','claimed_at','untouched_archived_at']);
+  $contact->connection_id=null;$contact->external_id=null;$contact->archived_external_id=null;$contact->contact_saved_at=now();$contact->source='Converted from lead';$contact->created_by=$r->user()->id;$contact->owner_id=$source->owner_id ?? $r->user()->id;$contact->version=1;$contact->save();
+  LeadIdentity::attachPrevious($contact);$this->activity($r,$source,'Contact created','Contact #'.$contact->id.' was created from this lead.');$this->activity($r,$contact,'Contact created from lead','Created from lead #'.$source->id.'.');return $contact;
+ }
+ public function saveContact(Request $r,Lead $lead){
+  $this->access($r,$lead);$data=$r->validate(['version'=>'required|integer']);
+  $contact=DB::transaction(function()use($r,$lead,$data){$source=Lead::lockForUpdate()->findOrFail($lead->id);$this->access($r,$source);$this->version($source,$data['version']);return $this->createContactFromLead($r,$source);});
+  return redirect()->route('leads.show',['lead'=>$contact,'from'=>'contacts'])->with('success','Contact created from lead and added to Contacts.');
+ }
  public function updateContactInformation(Request $r,Lead $lead){
   $this->access($r,$lead);
   $data=$r->validate(['name'=>'required|string|max:255','company'=>'nullable|string|max:255','website'=>'nullable|url:http,https|max:500','email'=>'nullable|email|max:255','whatsapp'=>'nullable|string|max:60','phone'=>'nullable|string|max:60','alt_phone'=>'nullable|string|max:60','location'=>'nullable|string|max:255','source'=>'nullable|string|max:100','category'=>'nullable|string|max:100','job_role'=>['nullable',Rule::exists('job_roles','name')],'value'=>'nullable|numeric|min:0|max:9999999999999.99','notes'=>'nullable|string|max:20000','version'=>'required|integer']);

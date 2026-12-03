@@ -35,12 +35,21 @@ final class NotificationBroadcastController
             'recipient_id'=>['nullable','integer','exists:users,id'],
             'role_ids'=>['exclude_unless:audience,roles','required','array','min:1','max:500'],
             'role_ids.*'=>['integer','distinct','exists:roles,id'],
-            'user_ids'=>['exclude_unless:audience,users','required','array','min:1','max:500'],
+            // Keep selected users even if an older browser has left the hidden
+            // audience field at "all". The explicit checked users are the
+            // user's intended recipients and must win over that stale value.
+            'user_ids'=>['nullable','array','min:1','max:500'],
             'user_ids.*'=>['integer','distinct','exists:users,id'],
         ]);
         if (!empty($data['recipient_id'])) {
             $data['audience'] = 'users';
             $data['user_ids'] = [(int) $data['recipient_id']];
+        }
+        if (!empty($data['user_ids'])) {
+            $data['audience'] = 'users';
+        }
+        if ($data['audience'] === 'users' && empty($data['user_ids'])) {
+            throw ValidationException::withMessages(['user_ids'=>'Select at least one active user.']);
         }
         $data['title'] = $data['title'] ?? '';
         $data['message'] = $data['message'] ?? '';
@@ -96,16 +105,44 @@ final class NotificationBroadcastController
         $data = $request->validate([
             'title'=>['nullable','string','max:120','required_without:message'],
             'message'=>['nullable','string','max:2000','required_without:title'],
+            'audience'=>['nullable',Rule::in(['all','users'])],
+            'user_ids'=>['nullable','array','min:1','max:500'],
+            'user_ids.*'=>['integer','distinct','exists:users,id'],
         ]);
         $data['title'] = $data['title'] ?? '';
         $data['message'] = $data['message'] ?? '';
-        DB::transaction(function () use ($broadcast, $data) {
-            $broadcast->update($data);
-            CrmNotification::where('broadcast_id', $broadcast->id)->update([
-                'title'=>$data['title'], 'message'=>'From '.($broadcast->sender?->name ?: 'Administrator').': '.$data['message'], 'updated_at'=>now(),
-            ]);
+        $replaceRecipients = $request->has('audience') || $request->has('user_ids');
+        if ($replaceRecipients && ($data['audience'] ?? null) === 'users' && empty($data['user_ids'])) {
+            throw ValidationException::withMessages(['user_ids'=>'Select at least one active user.']);
+        }
+        DB::transaction(function () use ($broadcast, $data, $replaceRecipients) {
+            $update = ['title'=>$data['title'], 'message'=>$data['message']];
+            if ($replaceRecipients) {
+                // Explicit user ticks always take priority over a stale hidden
+                // audience field left by the popup while editing.
+                $audience = !empty($data['user_ids']) ? 'users' : ($data['audience'] ?? 'all');
+                $ids = User::where('active', true)->orderBy('id')
+                    ->when($audience === 'users', fn ($users) => $users->whereIn('id', $data['user_ids']))
+                    ->pluck('id');
+                if ($ids->isEmpty()) throw ValidationException::withMessages(['user_ids'=>'No active users match the selected recipients.']);
+                $update += ['audience'=>$audience, 'recipient_count'=>$ids->count()];
+                CrmNotification::where('broadcast_id', $broadcast->id)->delete();
+                $now = now();
+                foreach ($ids->chunk(300) as $chunk) {
+                    CrmNotification::insert($chunk->map(fn($id)=>[
+                        'user_id'=>$id,'broadcast_id'=>$broadcast->id,'title'=>$data['title'],
+                        'message'=>'From '.($broadcast->sender?->name ?: 'Administrator').': '.$data['message'],
+                        'permission'=>null,'read_at'=>null,'created_at'=>$now,'updated_at'=>$now,
+                    ])->all());
+                }
+            } else {
+                CrmNotification::where('broadcast_id', $broadcast->id)->update([
+                    'title'=>$data['title'], 'message'=>'From '.($broadcast->sender?->name ?: 'Administrator').': '.$data['message'], 'updated_at'=>now(),
+                ]);
+            }
+            $broadcast->update($update);
         });
-        return back()->with('success', 'Sent message updated for all recipients.')->with('message_popup', true);
+        return back()->with('success', $replaceRecipients ? 'Message and selected recipients updated.' : 'Sent message updated for all recipients.')->with('message_popup', true);
     }
     public function destroy(Request $request, NotificationBroadcast $broadcast)
     {

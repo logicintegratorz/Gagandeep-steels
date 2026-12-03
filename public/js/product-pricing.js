@@ -30,6 +30,10 @@
         date.addEventListener('change', () => { if (date.value && date.checkValidity()) date.form.requestSubmit(); });
     }
     const showDetails = (column, scroll = false) => {
+        // Changing a company refreshes the already-open detail workspace. Keep
+        // the user's viewport where it is; only a product-name click may scroll
+        // down to that workspace.
+        const viewport = scroll ? null : {left: window.scrollX, top: window.scrollY};
         const link = column.querySelector('[data-size-link]');
         const panel = document.getElementById(`product-detail-${link.dataset.productId}`);
         const option = column.querySelector('[data-company-select]').selectedOptions[0];
@@ -47,6 +51,13 @@
             workspace.dispatchEvent(new Event('ratechange'));
         });
         if (scroll) panel.scrollIntoView({behavior:'smooth', block:'start'});
+        else if (viewport) {
+            const restoreViewport = () => window.scrollTo({left: viewport.left, top: viewport.top, behavior:'instant'});
+            requestAnimationFrame(restoreViewport);
+            // Closing the native company picker can run after the change event.
+            // Restore once more after that layout work completes.
+            setTimeout(restoreViewport, 0);
+        }
     };
     document.querySelectorAll('[data-summary-rate-trigger]').forEach(trigger => {
         const open = () => {

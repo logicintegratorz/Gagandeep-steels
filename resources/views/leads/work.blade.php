@@ -12,10 +12,6 @@
         @if($taskPage)
             @include('leads.task-board')
         @else
-        <header class="task-page-heading">
-            <div><p class="eyebrow">WORKSPACE</p><h1>{{ $taskPage ? 'Tasks' : 'Follow-ups, Tasks & Reminders' }}</h1><p>{{ $taskPage ? 'Create, assign and track work connected to your leads.' : 'Admins assign each action to a user. Your assigned actions appear here.' }}</p></div>
-            @if($taskPage && auth()->user()->isAdmin())<button type="button" class="button primary" data-task-open>+ Add task</button>@endif
-        </header>
         @if($taskPage && $errors->any())<div class="lead-errors" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
         <form class="lead-filters task-filters">
             @if($taskPage)<input type="hidden" name="kind" value="Task">@endif

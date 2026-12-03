@@ -1,8 +1,10 @@
 <x-app-layout title="Lead Lists">
     <link rel="stylesheet" href="{{ asset('css/leads.css').'?v='.filemtime(public_path('css/leads.css')) }}">
-    <nav class="lead-group-tabs lead-group-page-tabs" aria-label="Your lead lists">
-        @foreach($groups as $group)<a class="{{ $selected?->id===$group->id ? 'is-active' : '' }}" href="{{ route('lead-groups.index',['group'=>$group->id]) }}" @if($selected?->id===$group->id) aria-current="page" @endif>{{ $group->name }} <span>{{ $group->visible_leads_count }}</span></a>@endforeach
-    </nav>
+    @if($groups->isNotEmpty())
+        <nav class="lead-group-tabs lead-group-page-tabs" aria-label="Your lead lists">
+            @foreach($groups as $group)<a class="{{ $selected?->id===$group->id ? 'is-active' : '' }}" href="{{ route('lead-groups.index',['group'=>$group->id]) }}" @if($selected?->id===$group->id) aria-current="page" @endif>{{ $group->name }} <span>{{ $group->visible_leads_count }}</span></a>@endforeach
+        </nav>
+    @endif
     <section class="panel lead-panel lead-groups-page">
         <header class="lead-groups-header"><div><h2>Lead Lists</h2><p>Create your own lists, then add leads from their details page. Your lists stay separate from messaging lists.</p></div></header>
         @if($lead)<p class="lead-group-context">Selected lead: <strong>{{ $lead->name }}</strong>. Give the new list a name to add this lead immediately.</p>@endif

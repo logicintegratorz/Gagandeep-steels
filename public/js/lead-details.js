@@ -23,7 +23,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.addEventListener('popstate',()=>{if(stageSubmitted||regularNavigation)return;history.pushState({leadStageGuard:true},'',guardUrl);remind();});
   document.addEventListener('click',event=>{const link=event.target.closest('a[href]');if(!link||stageSubmitted)return;if(link.matches('[data-lead-stage-required], .sidebar a[href]')){event.preventDefault();remind(link.dataset.leadStageRequired);return;}const url=new URL(link.href,location.href);if(url.origin===location.origin&&url.pathname===location.pathname&&url.search===location.search&&url.hash)return;regularNavigation=true;setTimeout(()=>{regularNavigation=false;},250);},true);
   document.addEventListener('submit',event=>{if(event.target===stageForm||stageSubmitted)return;if(event.target.matches('[data-lead-stage-required], .sidebar form')){event.preventDefault();remind(event.target.dataset.leadStageRequired);return;}regularNavigation=true;setTimeout(()=>{regularNavigation=false;},250);},true);
-  stageForm.addEventListener('submit',()=>{stageSubmitted=true;});
+  stageForm.addEventListener('submit',event=>{
+   if(stageForm.elements.stage.value==='Won'&&!confirm('Mark this lead as Won and create a contact in Contacts?')){event.preventDefault();return;}
+   stageSubmitted=true;
+  });
   window.addEventListener('beforeunload',event=>{if(stageSubmitted||regularNavigation||document.querySelector('[data-lead-call-dialog][open]'))return;event.preventDefault();event.returnValue='';});
  }
  const key='lead-view:'+profile.dataset.leadState;let restoring=false;const previousRestoration=history.scrollRestoration;history.scrollRestoration='manual';

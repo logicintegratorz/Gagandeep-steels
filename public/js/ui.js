@@ -1,6 +1,20 @@
 (() => {
   'use strict';
   const region = document.querySelector('.toast-region');
+  const toastHome = region?.parentNode;
+  const toastAnchor = region?.nextSibling;
+  const placeToastsInDialog = dialog => {
+    if (!region || !(dialog instanceof HTMLDialogElement) || !dialog.open || dialog.contains(region)) return;
+    dialog.append(region);
+  };
+  const restoreToasts = dialog => {
+    if (!region || !(dialog instanceof HTMLDialogElement) || !dialog.contains(region)) return;
+    toastHome?.insertBefore(region, toastAnchor || null);
+  };
+  document.addEventListener('toggle', event => {
+    if (event.target instanceof HTMLDialogElement && event.target.open) placeToastsInDialog(event.target);
+  }, true);
+  document.addEventListener('close', event => restoreToasts(event.target), true);
   const wireToast = toast => {
     const close = toast.querySelector('.toast-close');
     close.hidden = false;

@@ -3,7 +3,7 @@
 <section class="panel lead-panel list-page list-manager">
  <div class="lead-list-heading">
   <div><h2>List Manager</h2><p>Keep contacts in lists. Open a list to manage its contacts, message, and schedule.</p></div>
-  <div class="list-heading-actions"><span class="lead-list-count">{{ $lists->count() }} {{ \Illuminate\Support\Str::plural('list',$lists->count()) }}</span>@if(auth()->user()->allows('leads.lists'))<button type="button" class="button primary" data-open-list-dialog>+ New List</button>@endif</div>
+  <div class="list-heading-actions"><span class="lead-list-count">{{ $lists->count() }} {{ \Illuminate\Support\Str::plural('list',$lists->count()) }}</span><a class="button secondary" href="{{ route('lead-groups.index') }}">Lead Lists</a>@if(auth()->user()->allows('leads.lists'))<button type="button" class="button primary" data-open-list-dialog>+ New List</button>@endif</div>
  </div>
  <div class="list-manager-layout">
   <aside class="list-manager-recent" aria-label="Recent lists">

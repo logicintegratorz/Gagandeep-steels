@@ -160,7 +160,9 @@
       method.value = 'PUT';
       const submit = composer.querySelector('button[type="submit"], button:not([type])');
       if (submit) submit.textContent = 'Update';
-      composer.querySelector('.dashboard-recipient-picker')?.setAttribute('hidden', '');
+      // Keep the recipient picker available while editing. The selected users
+      // are submitted to the update endpoint and replace the old recipients.
+      composer.querySelector('.dashboard-recipient-picker')?.removeAttribute('hidden');
       titleInput.focus();
       window.crmToast?.('Message loaded for editing.', 'status');
     });

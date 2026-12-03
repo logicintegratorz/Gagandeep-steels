@@ -14,3 +14,8 @@ html[data-appearance=dark] .dash-calendar,html[data-appearance=dark] .calendar-d
 .calendar-view,.calendar-dot.calendar-view{--event:#4273a8;--event-bg:#e7f0fb}
 .calendar-assignment,.calendar-dot.calendar-assignment{--event:#b94d29;--event-bg:#fff0e8}
 .calendar-filters legend .calendar-select-all{display:inline-flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:12px;font-weight:700;cursor:pointer}
+
+/* Keep the calendar within the workspace width; tables retain their own scroll areas. */
+body.dashboard-page{overflow-x:hidden}
+.dashboard-page .main,.dashboard-page .content,.dashboard-page .dash-main,.dashboard-page .dash-calendar,.dashboard-page .calendar-layout,.dashboard-page .calendar-main{min-width:0;max-width:100%}
+.dashboard-page .calendar-grid{width:100%;max-width:100%}

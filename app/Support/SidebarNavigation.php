@@ -16,23 +16,21 @@ final class SidebarNavigation
             'contacts' => ['label' => 'Contacts', 'icon' => 'users'],
             'lead-source-report' => ['label' => 'Lead source report', 'icon' => 'task-list'],
             'pipeline' => ['label' => 'Pipeline', 'icon' => 'box'],
-            'lead-groups' => ['label' => 'Lead Lists', 'icon' => 'menu'],
             'list-manager' => ['label' => 'List Manager', 'icon' => 'menu'],
             'tasks' => ['label' => 'Task', 'icon' => 'task-list'],
             'productivity' => ['label' => 'Reminder', 'icon' => 'bell'],
-            'lead-work' => ['label' => 'Follow-ups, Tasks & Reminders', 'icon' => 'check'],
+            'lead-work' => ['label' => 'Follow-ups', 'icon' => 'check'],
             'activities' => ['label' => 'Activities', 'icon' => 'task-list'],
             'content-manager' => ['label' => 'Content Manager', 'icon' => 'menu'],
             'products' => ['label' => 'Products & pricing', 'icon' => 'box'],
+            'sales-purchase' => ['label' => 'Sales & Purchase', 'icon' => 'rupee'],
             'product-logs' => ['label' => 'Global log sheet', 'icon' => 'menu'],
             'sizes' => ['label' => 'All sizes', 'icon' => 'box'],
-            'add-product' => ['label' => 'Add product', 'icon' => 'plus'],
             'rates' => ['label' => 'Freight rates', 'icon' => 'route'],
             'access' => ['label' => 'Users & Permissions', 'icon' => 'users'],
             'storage' => ['label' => 'Storage overview', 'icon' => 'box'],
             'screen-time' => ['label' => 'Screen time report', 'icon' => 'task-list'],
             'chat' => ['label' => 'Team chat', 'icon' => 'chat'],
-            'account' => ['label' => 'My account', 'icon' => 'lock'],
         ];
         if (!Schema::hasTable('sidebar_item_orders')) return $definitions;
         $positions = SidebarItemOrder::pluck('position', 'item_key');
@@ -64,7 +62,6 @@ final class SidebarNavigation
             'contacts' => [$user->allows('leads.contacts'), route('contacts.index'), request()->routeIs('contacts.*')],
             'lead-source-report' => [$leads, route('leads.source-report'), request()->routeIs('leads.source-report')],
             'pipeline' => [$leads, route('leads.pipeline'), request()->routeIs('leads.pipeline')],
-            'lead-groups' => [$leads, route('lead-groups.index'), request()->routeIs('lead-groups.*')],
             'list-manager' => [$leads && $user->allows('leads.lists'), route('leads.lists'), request()->routeIs('leads.lists*')],
             'tasks' => [$leads && $user->allows('leads.tasks'), route('tasks.index'), request()->routeIs('tasks.index')],
             'productivity' => [
@@ -76,15 +73,14 @@ final class SidebarNavigation
             'activities' => [$activities || $leads, route('activities.index'), request()->routeIs('activities.*')],
             'content-manager' => [$user->isAdmin() || $user->allows('content.view') || $user->allows('content.manage'), route('content-manager.index'), request()->routeIs('content-manager.*')],
             'products' => [$user->allows('products.view') || $user->allows('products.create') || $user->allows('products.edit'), route('products.index'), request()->routeIs('products.*') && !request()->routeIs('products.logs')],
+            'sales-purchase' => [$user->allows('products.view') || $user->allows('products.create') || $user->allows('products.edit'), route('trade-entries.index'), request()->routeIs('trade-entries.*')],
             'product-logs' => [$user->allows('products.view'), route('products.logs'), request()->routeIs('products.logs')],
             'sizes' => [$user->allows('products.view'), route('sizes.index'), request()->routeIs('sizes.index')],
-            'add-product' => [$user->allows('products.create'), route('products.create'), request()->routeIs('products.create')],
             'rates' => [$user->allows('rates.view'), route('rates.index'), request()->routeIs('rates.*')],
             'access' => [$user->allows('users.view') || $user->allows('roles.view'), route('access.index'), request()->routeIs('access.*','users.*','roles.*')],
             'storage' => [$user->isAdmin() || $user->allows('reports.storage'), route('storage.index'), request()->routeIs('storage.*')],
             'screen-time' => [$user->isAdmin() || $user->allows('reports.screen_time'), route('screen-time.index'), request()->routeIs('screen-time.*')],
             'chat' => [$user->allows('workspace.chat') || $leads, route('chat.index'), request()->routeIs('chat.*')],
-            'account' => [true, route('account.index'), request()->routeIs('account.*')],
         ];
 
         $items = [];

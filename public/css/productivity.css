@@ -95,3 +95,16 @@
 .productivity-list-view[hidden]{display:none}
 .productivity-dialog select[multiple]{min-height:100px}.productivity-dialog label>small{font-weight:400;color:#69758a}
 @media(max-width:760px){.productivity-tools{justify-content:flex-start}.productivity-search.is-open{align-items:stretch;flex-direction:column}.productivity-board{grid-template-columns:1fr}}
+
+/* Use the complete workspace width for productivity boards on desktop. */
+.productivity-page{width:100%;max-width:none;margin:0}
+
+/* Keep the workspace header and empty board states compact. */
+.productivity-board-page{padding:18px 22px}
+.productivity-board-page .productivity-head{padding-bottom:14px}
+.productivity-board-page .productivity-head h1{font-size:25px;line-height:1.2}
+.productivity-board-page .productivity-head .eyebrow{margin:0 0 5px}
+.productivity-board-page .productivity-board{gap:12px;padding-top:14px;min-height:0}
+.productivity-board-page .productivity-column>header{min-height:48px;padding-inline:14px}
+.productivity-board-page .productivity-column-body{min-height:0;padding-top:10px}
+@media(max-width:700px){.productivity-board-page{padding:16px}.productivity-board-page .productivity-head{padding-bottom:12px}}

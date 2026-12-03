@@ -9,13 +9,18 @@
   const sidebarScrollKey = 'crm.sidebar.scroll-top';
   if (sidebar) {
     try {
+      // The inner nav, rather than the sidebar shell, owns the desktop
+      // scrollbar. Persist that exact position so opening a selected item
+      // does not make the sidebar jump to a different menu item.
+      const navigation = sidebar.querySelector('nav');
+      const scrollTarget = navigation || sidebar;
       const savedSidebarTop = Number(sessionStorage.getItem(sidebarScrollKey));
       if (Number.isFinite(savedSidebarTop) && savedSidebarTop > 0) {
-        requestAnimationFrame(() => { sidebar.scrollTop = savedSidebarTop; });
+        requestAnimationFrame(() => { scrollTarget.scrollTop = savedSidebarTop; });
       }
-      sidebar.addEventListener('scroll', () => sessionStorage.setItem(sidebarScrollKey, String(sidebar.scrollTop)), { passive: true });
+      scrollTarget.addEventListener('scroll', () => sessionStorage.setItem(sidebarScrollKey, String(scrollTarget.scrollTop)), { passive: true });
       sidebar.addEventListener('click', event => {
-        if (event.target.closest('a[href]')) sessionStorage.setItem(sidebarScrollKey, String(sidebar.scrollTop));
+        if (event.target.closest('a[href]')) sessionStorage.setItem(sidebarScrollKey, String(scrollTarget.scrollTop));
       });
     } catch (_) {
       // Storage can be unavailable in restrictive browser modes.
@@ -79,18 +84,28 @@
   });
   document.querySelectorAll('[data-searchable-select]').forEach(wrapper => {
     const select = wrapper.querySelector('select');
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'select-trigger';
+    const inlineSearch = wrapper.hasAttribute('data-inline-search');
+    const trigger = document.createElement(inlineSearch ? 'input' : 'button');
+    if (inlineSearch) {
+      trigger.type = 'search';
+      trigger.autocomplete = 'off';
+      trigger.placeholder = select.options[0]?.textContent || 'Search transporters';
+      trigger.className = 'select-trigger select-inline-search';
+    } else {
+      trigger.type = 'button';
+      trigger.className = 'select-trigger';
+    }
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
     const popup = document.createElement('div');
     popup.className = 'select-popup';
     popup.hidden = true;
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.placeholder = 'Search transporters…';
-    search.autocomplete = 'off';
+    const search = inlineSearch ? trigger : document.createElement('input');
+    if (!inlineSearch) {
+      search.type = 'search';
+      search.placeholder = 'Search transporters…';
+      search.autocomplete = 'off';
+    }
     search.setAttribute('aria-label', 'Search ' + select.getAttribute('aria-label').toLowerCase());
     search.setAttribute('role', 'combobox');
     search.setAttribute('aria-autocomplete', 'list');
@@ -105,7 +120,8 @@
     const status = document.createElement('p');
     status.className = 'select-status';
     status.setAttribute('role', 'status');
-    popup.append(search, list, status);
+    if (inlineSearch) popup.append(list, status);
+    else popup.append(search, list, status);
     wrapper.append(trigger, popup);
     select.classList.add('sr-only');
     select.tabIndex = -1;
@@ -114,7 +130,8 @@
     let buttons = [];
     const update = () => {
       const label = select.selectedOptions[0]?.textContent || 'Select transporter';
-      trigger.textContent = label + ' ▾';
+      if (inlineSearch) trigger.value = select.value ? label : '';
+      else trigger.textContent = label + ' ▾';
       trigger.setAttribute('aria-label', select.getAttribute('aria-label') + ': ' + label);
     };
     const close = (focus = false) => {
@@ -156,9 +173,10 @@
       popup.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       search.setAttribute('aria-expanded', 'true');
-      search.value = '';
+      if (!inlineSearch) search.value = '';
+      else if (search.value === (select.selectedOptions[0]?.textContent || '')) search.value = '';
       render();
-      search.focus();
+      if (!inlineSearch) search.focus();
       const version = ++loadVersion;
       try {
         const response = await fetch(wrapper.dataset.optionsUrl, { headers: { Accept: 'application/json' } });
@@ -171,17 +189,24 @@
         names.forEach(name => select.add(new Option(name, name)));
         select.value = value;
         if (select.selectedIndex < 0) select.selectedIndex = 0;
+        const searchTerm = search.value;
         update();
+        if (inlineSearch && searchTerm) search.value = searchTerm;
         if (!popup.hidden) render();
       } catch {
         if (!popup.hidden) status.textContent = 'Could not refresh names. Showing previously loaded transporters.';
         window.crmToast?.('Could not refresh transporter names. Showing previously loaded transporters. Try opening the list again.', 'warning');
       }
     };
-    trigger.addEventListener('click', () => popup.hidden ? open() : close());
-    trigger.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown') { event.preventDefault(); open(); }
-    });
+    if (inlineSearch) {
+      trigger.addEventListener('focus', () => { if (popup.hidden) open(); });
+      trigger.addEventListener('input', () => { if (popup.hidden) open(); else render(); });
+    } else {
+      trigger.addEventListener('click', () => popup.hidden ? open() : close());
+      trigger.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown') { event.preventDefault(); open(); }
+      });
+    }
     search.addEventListener('input', render);
     search.addEventListener('keydown', event => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

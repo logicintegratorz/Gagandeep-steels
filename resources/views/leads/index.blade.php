@@ -64,6 +64,9 @@
             </div>
 
             <div class="extended-lead-heading-actions">
+                @if(auth()->user()->allows('leads.create'))
+                    <a class="button primary" href="{{ route('leads.create') }}">+ Add lead</a>
+                @endif
                 @if($extendedView)
                     <span class="lead-list-count">{{ $totalLeadCount }} leads</span>
                     <span class="lead-list-count lead-list-count-untouched">{{ $untouchedLeadCount }} untouched</span>

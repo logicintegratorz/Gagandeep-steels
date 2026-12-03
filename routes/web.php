@@ -89,10 +89,14 @@ Route::middleware(['auth', 'session.limits', 'active.lead.call', 'crm.notificati
     Route::get('/product-rates/logs', [\App\Http\Controllers\ProductController::class, 'logs'])->middleware('permission:products.view')->name('products.logs');
     Route::get('/all-sizes', [\App\Http\Controllers\ProductSizeController::class, 'index'])->middleware('permission:products.view')->name('sizes.index');
     Route::get('/products', [\App\Http\Controllers\ProductController::class, 'index'])->middleware('permission:products.view,products.create,products.edit')->name('products.index');
+    Route::get('/sales-purchase', [\App\Http\Controllers\TradeEntryController::class, 'index'])->middleware('permission:products.view,products.create,products.edit')->name('trade-entries.index');
+    Route::post('/sales-purchase', [\App\Http\Controllers\TradeEntryController::class, 'store'])->middleware('permission:products.create,products.edit')->name('trade-entries.store');
     Route::get('/products/create', [\App\Http\Controllers\ProductController::class, 'create'])->middleware('permission:products.create')->name('products.create');
     Route::post('/products', [\App\Http\Controllers\ProductController::class, 'store'])->middleware('permission:products.create')->name('products.store');
     Route::get('/products/{product}/images/{image}', [\App\Http\Controllers\ProductController::class, 'image'])->middleware('permission:products.view,products.create,products.edit')->name('products.images.show');
+    Route::post('/products/{product}/images', [\App\Http\Controllers\ProductController::class, 'addImages'])->middleware('permission:products.edit')->name('products.images.store');
     Route::post('/products/{product}/images/{image}/primary', [\App\Http\Controllers\ProductController::class, 'selectImage'])->middleware('permission:products.edit')->name('products.images.primary');
+    Route::delete('/products/{product}/images/{image}', [\App\Http\Controllers\ProductController::class, 'destroyImage'])->middleware('permission:products.edit')->name('products.images.destroy');
     Route::get('/products/{product}', [\App\Http\Controllers\ProductController::class, 'show'])->middleware('permission:products.view,products.create,products.edit')->name('products.show');
     Route::get('/products/{product}/edit', [\App\Http\Controllers\ProductController::class, 'edit'])->middleware('permission:products.edit')->name('products.edit');
     Route::get('/products/{product}/sizes', [\App\Http\Controllers\ProductSizeController::class, 'show'])->middleware('permission:products.view')->name('products.sizes');

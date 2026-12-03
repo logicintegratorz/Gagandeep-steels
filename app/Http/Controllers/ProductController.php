@@ -39,8 +39,11 @@ final class ProductController
         return $products->sortBy(fn($p)=>$priority[$p->id] ?? count($priority))->pluck('id')->all();
     }
     public function saveOrder(Request $request) {
-        $data=$request->validate(['slot'=>['nullable','integer','min:0','max:999'],'selected'=>['nullable','array','max:1000'],'selected.*'=>['integer','min:1','distinct','exists:products,id']]);
-        $selected=array_map('intval',$data['selected'] ?? []);
+        $data=$request->validate(['slot'=>['nullable','integer','min:0','max:999'],'selected'=>['nullable','array','max:1000'],'selected.*'=>['integer','min:1','distinct']]);
+        $requested=array_map('intval',$data['selected'] ?? []);
+        // A product can be deleted after a rates selection was saved. Ignore
+        // those stale IDs instead of blocking the whole selection form.
+        $selected=$requested ? Product::whereIn('id',$requested)->pluck('id')->map(fn($id)=>(int)$id)->all() : [];
         if (isset($data['slot'])) {
             if(count($selected)>1) throw ValidationException::withMessages(['selected'=>'Choose one product for this position.']);
             $slots=$request->user()->product_slots ?? $this->defaultSlots($request);
@@ -78,9 +81,20 @@ final class ProductController
         $slot=$request->filled('slot') ? $request->integer('slot') : null;
         $slots=$request->user()->product_slots ?? $this->defaultSlots($request);
         $chosen=$slot !== null ? ($slots[$slot] ?? null) : null;
+        $directorySelected=$slot !== null ? array_filter([$chosen]) : array_values(array_filter($slots));
+        if ($directorySelected) {
+            $available=Product::whereIn('id',$directorySelected)->pluck('id')->map(fn($id)=>(int)$id)->all();
+            $directorySelected=array_values(array_filter($directorySelected, fn($id)=>in_array((int)$id,$available,true)));
+            if ($slot === null && count($directorySelected) !== count(array_filter($slots))) {
+                $request->user()->forceFill([
+                    'product_order'=>array_values(array_filter($request->user()->product_order ?? [], fn($id)=>in_array((int)$id,$available,true))),
+                    'product_slots'=>array_map(fn($id)=>$id !== null && in_array((int)$id,$available,true) ? $id : null,$slots),
+                ])->save();
+            }
+        }
         $query=Product::query();
         if($chosen) $query->orderByRaw('id = ? DESC',[$chosen]);
-        return view('products.index', ['slot'=>$slot,'directorySelected'=>$slot !== null ? array_filter([$chosen]) : array_values(array_filter($request->user()->product_slots ?? ($request->user()->product_order ?? []))), 'products' => $query->orderBy('name')->paginate(20)->withQueryString()]);
+        return view('products.index', ['slot'=>$slot,'directorySelected'=>$directorySelected, 'products' => $query->orderBy('name')->paginate(20)->withQueryString()]);
     }
     public function logs(Request $request)
     {
@@ -220,6 +234,44 @@ final class ProductController
         abort_unless($image->product_id === $product->id && Storage::disk('local')->exists($image->path), 404);
         return response()->file(Storage::disk('local')->path($image->path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
+    public function addImages(Request $request, Product $product)
+    {
+        if (!$this->productImagesAvailable()) {
+            throw ValidationException::withMessages(['pictures' => 'Run php artisan migrate before adding product images.']);
+        }
+        $data = $request->validate([
+            'pictures' => ['required', 'array', 'min:1', 'max:10'],
+            'pictures.*' => ['file', 'image', 'mimes:jpg,jpeg,png,gif', 'max:2048', 'dimensions:max_width=6000,max_height=6000'],
+        ]);
+        $paths = [];
+        try {
+            foreach ($request->file('pictures') as $upload) {
+                $path = $upload->store('product-pictures', 'local');
+                if (!$path) throw ValidationException::withMessages(['pictures' => 'An image could not be saved. Please try again.']);
+                $paths[] = $path;
+            }
+            DB::transaction(function () use ($product, $paths) {
+                $current = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+                if ($current->images()->count() + count($paths) > 10) {
+                    throw ValidationException::withMessages(['pictures' => 'A product can have a maximum of 10 images.']);
+                }
+                $makePrimary = !$current->images()->where('selected', true)->exists();
+                foreach ($paths as $path) {
+                    $current->images()->create(['path' => $path, 'selected' => $makePrimary]);
+                    if ($makePrimary) {
+                        $current->picture_path = $path;
+                        $makePrimary = false;
+                    }
+                }
+                $current->version++;
+                $current->save();
+            });
+        } catch (\Throwable $error) {
+            foreach ($paths as $path) Storage::disk('local')->delete($path);
+            throw $error;
+        }
+        return back()->with('success', count($paths).' product image'.(count($paths) === 1 ? '' : 's').' added.');
+    }
     public function selectImage(Product $product, \App\Models\ProductImage $image)
     {
         abort_unless($image->product_id === $product->id, 404);
@@ -232,6 +284,30 @@ final class ProductController
             $current->save();
         });
         return back()->with('success', 'Primary product image updated.');
+    }
+    public function destroyImage(Product $product, \App\Models\ProductImage $image)
+    {
+        abort_unless($image->product_id === $product->id, 404);
+        $path = $image->path;
+        DB::transaction(function () use ($product, $image) {
+            $current = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $wasSelected = $image->selected;
+            $image->delete();
+            if ($wasSelected) {
+                $replacement = $current->images()->orderBy('id')->first();
+                $current->images()->update(['selected' => false]);
+                if ($replacement) {
+                    $replacement->update(['selected' => true]);
+                    $current->picture_path = $replacement->path;
+                } else {
+                    $current->picture_path = null;
+                }
+            }
+            $current->version++;
+            $current->save();
+        });
+        Storage::disk('local')->delete($path);
+        return back()->with('success', 'Product image deleted.');
     }
     private function syncLegacyImage(Product $product): void
     {

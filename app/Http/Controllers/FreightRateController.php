@@ -50,6 +50,7 @@ final class FreightRateController
     public function edit(Request $request, FreightRate $rate) { return $this->screen($request, $rate); }
     private function screen(Request $request, ?FreightRate $editing = null)
     {
+        $defaultTransporterJobRole = JobRole::firstOrCreate(['name' => 'Transporter'])->name;
         $filters = $this->filters($request);
         $rates = $this->query($filters)->paginate(8)->withQueryString();
         return view('rates.index', [
@@ -59,6 +60,7 @@ final class FreightRateController
             'average' => FreightRate::avg('price') ?? 0,
             'transporters' => Transporter::orderBy('name')->pluck('name'),
             'jobRoles' => JobRole::orderBy('name')->pluck('name'),
+            'defaultTransporterJobRole' => $defaultTransporterJobRole,
         ]);
     }
     public function store(FreightRateRequest $request)

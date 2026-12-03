@@ -1,4 +1,4 @@
-<x-app-layout title="Pipeline">
+<x-app-layout title="Pipeline" body-class="pipeline-page">
  @include('leads.nav')
  <script src="{{ asset('js/lead-pipeline.js').'?v='.filemtime(public_path('js/lead-pipeline.js')) }}" defer></script>
  @if(auth()->user()->isAdmin())

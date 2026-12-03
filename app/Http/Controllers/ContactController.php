@@ -16,7 +16,7 @@ final class ContactController
             'job_role' => ['nullable', Rule::exists('job_roles', 'name')],
         ]);
         $query = Lead::query()
-            ->whereNull('connection_id')
+            ->whereNotNull('contact_saved_at')
             ->with('owner:id,name');
 
         if (! $request->user()->allows('leads.view_all')) {

@@ -9,7 +9,7 @@
                 <p>{{ $canViewAll ? 'Contacts saved through the Add Contact form are shown here.' : 'Only contacts you created or own are shown here.' }}</p>
             </div>
             @if(auth()->user()->allows('leads.create'))
-                <a class="button primary contact-add-button" href="{{ route('leads.create') }}" aria-label="Add contact" title="Add contact"><x-icon name="plus" size="18"/></a>
+                <button type="button" class="button primary contact-add-button" data-open-contact-create aria-label="Add contact" title="Add contact"><x-icon name="plus" size="18"/></button>
             @endif
         </header>
 
@@ -50,4 +50,48 @@
 
         @include('leads.pages', ['records' => $contacts])
     </section>
+
+    @if(auth()->user()->allows('leads.create'))
+        <dialog class="contact-create-dialog" data-contact-create-dialog aria-labelledby="contact-create-title" @if($errors->any() || request()->boolean('add')) data-open-on-load @endif>
+            <form method="POST" action="{{ route('leads.store') }}" class="contact-create-form">
+                @csrf
+                <input type="hidden" name="entry_type" value="contact">
+                <header>
+                    <div>
+                        <h2 id="contact-create-title">Add Contact</h2>
+                        <p>Create a manual contact from the Contacts section.</p>
+                    </div>
+                    <button type="button" data-close-contact-create aria-label="Close add contact form">×</button>
+                </header>
+                @if($errors->any())
+                    <div class="lead-errors" role="alert"><strong>Contact save nahi hua.</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>
+                @endif
+                <div class="contact-create-grid">
+                    <label>Contact name *<input name="name" value="{{ old('name') }}" required maxlength="255" autofocus></label>
+                    <label>Company<input name="company" value="{{ old('company') }}" maxlength="255"></label>
+                    <label>WhatsApp number<input name="phone" value="{{ old('phone') }}" maxlength="60"></label>
+                    <label>Alt number<input name="alt_phone" value="{{ old('alt_phone') }}" maxlength="60"></label>
+                    <label>Contact email<input name="email" type="email" value="{{ old('email') }}" maxlength="255"></label>
+                    <label>Website<input name="website" type="url" value="{{ old('website') }}" maxlength="500"></label>
+                    <label>Location<input name="location" value="{{ old('location') }}" maxlength="255"></label>
+                    <label>Category<input name="category" value="{{ old('category') }}" maxlength="100"></label>
+                    <label>Job role *<select name="job_role" required><option value="" disabled @selected(!old('job_role'))>Select job role</option>@foreach($jobRoles as $jobRole)<option value="{{ $jobRole }}" @selected(old('job_role') === $jobRole)>{{ $jobRole }}</option>@endforeach</select></label>
+                    <label>Stage<select name="stage">@foreach(\App\Models\Lead::STAGES as $stage)<option value="{{ $stage }}" @selected(old('stage','New') === $stage)>{{ $stage }}</option>@endforeach</select></label>
+                    <label>Priority<select name="priority">@foreach(['Low','Normal','High'] as $priority)<option value="{{ $priority }}" @selected(old('priority','Normal') === $priority)>{{ $priority }}</option>@endforeach</select></label>
+                    <label class="contact-create-notes">Notes<textarea name="notes" rows="3" maxlength="20000">{{ old('notes') }}</textarea></label>
+                </div>
+                <footer><button type="button" class="button secondary" data-close-contact-create>Cancel</button><button class="button primary">Save contact</button></footer>
+            </form>
+        </dialog>
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const dialog = document.querySelector('[data-contact-create-dialog]');
+                if (!dialog) return;
+                if (dialog.hasAttribute('data-open-on-load')) dialog.showModal();
+                document.querySelector('[data-open-contact-create]')?.addEventListener('click', () => dialog.showModal());
+                dialog.querySelectorAll('[data-close-contact-create]').forEach(button => button.addEventListener('click', () => dialog.close()));
+                dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            });
+        </script>
+    @endif
 </x-app-layout>

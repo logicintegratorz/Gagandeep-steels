@@ -200,7 +200,7 @@
                     {{-- FROM --}}
                     <label for="origin">
 
-                        From <span>*</span>
+                        From 
 
                         <input
                             id="origin"
@@ -220,7 +220,7 @@
                     {{-- TO --}}
                     <label for="destination">
 
-                        To <span>*</span>
+                        To 
 
                         <input
                             id="destination"
@@ -240,7 +240,7 @@
                     {{-- PRICE --}}
                     <label for="price">
 
-                        Price <span>*</span>
+                        Price 
 
                         <input
                             id="price"
@@ -263,9 +263,17 @@
                     {{-- TRANSPORTER --}}
                     <div class="transporter-field">
 
-                        <label for="transporter">
-                            Transporter <span>*</span>
-                        </label>
+                        <div class="transporter-field-header">
+                            <label for="transporter" aria-label="Transporter required">
+                                Transporter /
+                            </label>
+
+                            @if(auth()->user()->allows('transporters.create') && auth()->user()->allows('leads.create'))
+                                <button type="button" class="field-help transporter-contact-trigger" data-open-transporter-contact>
+                                    Add Transporter
+                                </button>
+                            @endif
+                        </div>
 
                         <!-- <x-transporter-select
                             id="transporter"
@@ -279,15 +287,8 @@
     :selected="old('transporter', session('new_transporter', $editing?->transporter))"
     :required="true"
     placeholder="Transporter"
+    :inline-search="true"
 />
-
-                        @if(auth()->user()->allows('transporters.create') && auth()->user()->allows('leads.create'))
-
-                            <button type="button" class="field-help transporter-contact-trigger" data-open-transporter-contact>
-                                Add transporter ↗
-                            </button>
-
-                        @endif
 
                     </div>
 
@@ -500,6 +501,7 @@
                         :selected="$filters['transporter'] ?? ''"
                         placeholder="Transporters"
                         label="Filter by transporter"
+                        :inline-search="true"
                     />
 
                 </div>
@@ -576,17 +578,11 @@
                         </th>
 
                         <th scope="col">
-    Last updated
-</th>
-
-<th scope="col">
-    Remarks
-</th>
+                            Remarks
+                        </th>
 
                         <th scope="col">
-                            <span class="sr-only">
-                                Actions
-                            </span>
+                            Last updated
                         </th>
 
                     </tr>
@@ -618,28 +614,20 @@
                             </td>
 
 
-                            {{-- UPDATED DATE --}}
-                            <td class="date-cell">
-
-                                <time
-                                    datetime="{{ $rate->updated_at->toIso8601String() }}"
-                                >
-                                    {{ $rate->updated_at->format('Y-m-d') }}
-                                </time>
-
-                            </td>
-
-
                             {{-- REMARKS --}}
                             <td class="remarks-cell">
                                 {{ $rate->remarks ?: '—' }}
                             </td>
 
 
-                            {{-- ACTIONS --}}
-                            <td>
+                            {{-- LAST UPDATED + ACTIONS --}}
+                            <td class="updated-actions-cell">
 
                                 <div class="row-actions">
+
+                                    <time class="date-cell" datetime="{{ $rate->updated_at->toIso8601String() }}">
+                                        {{ $rate->updated_at->format('Y-m-d') }}
+                                    </time>
 
 
                                     {{-- EDIT --}}
@@ -714,7 +702,7 @@
 
                         <tr>
 
-                            <td colspan="8">
+                            <td colspan="7">
 
                                 <div class="empty">
 
@@ -932,13 +920,13 @@
 </dialog>
 
 @php
-    $transporterContactFields = ['name', 'company', 'phone', 'alt_phone', 'email', 'website', 'location', 'source', 'category', 'job_role', 'stage', 'priority', 'value', 'notes'];
-    $defaultTransporterJobRole = $jobRoles->first(fn ($jobRole) => mb_strtolower(trim($jobRole)) === 'transporter');
+    $transporterContactFields = ['name', 'company', 'phone', 'alt_phone', 'email', 'location', 'job_role', 'notes'];
+    $defaultTransporterJobRole = $defaultTransporterJobRole ?? 'Transporter';
 @endphp
 <dialog id="transporter-contact-dialog" class="transporter-contact-dialog" aria-labelledby="transporter-contact-title" @if($errors->hasAny($transporterContactFields)) data-open-on-load @endif>
     <div class="dialog-content">
         <div class="transporter-contact-heading">
-            <div><h2 id="transporter-contact-title">Add transporter</h2><p>This uses the same contact fields. The transporter will also appear in Contacts.</p></div>
+            <div><h2 id="transporter-contact-title">Add Transporter</h2></div>
             <button type="button" class="icon-button" data-close-transporter-contact aria-label="Close add transporter form">×</button>
         </div>
         @if($errors->hasAny($transporterContactFields))
@@ -957,21 +945,15 @@
             <input type="hidden" name="rate_destination" data-rate-draft="destination">
             <input type="hidden" name="rate_price" data-rate-draft="price">
             <input type="hidden" name="rate_remarks" data-rate-draft="remarks">
-            <label>Contact name *<input name="name" value="{{ old('name') }}" maxlength="255" required></label>
-            <label>Company / transporter name<input name="company" value="{{ old('company') }}" maxlength="255" placeholder="Defaults to contact name when blank"></label>
+            <label>Company / Transporter name *<input name="company" value="{{ old('company') }}" maxlength="255" required></label>
+            <label>Contact Person<input name="name" value="{{ old('name') }}" maxlength="255"></label>
             <label>WhatsApp number<input name="phone" value="{{ old('phone') }}" maxlength="60"></label>
             <label>Alt number<input name="alt_phone" value="{{ old('alt_phone') }}" maxlength="60"></label>
-            <label>Contact email<input name="email" type="email" value="{{ old('email') }}" maxlength="255"></label>
-            <label>Website<input name="website" type="url" value="{{ old('website') }}" maxlength="500"></label>
+            <label>Email<input name="email" type="email" value="{{ old('email') }}" maxlength="255"></label>
             <label>Location<input name="location" value="{{ old('location') }}" maxlength="255"></label>
-            <label>Source<input name="source" value="{{ old('source', 'Manual') }}" maxlength="100"></label>
-            <label>Category<input name="category" value="{{ old('category') }}" maxlength="100"></label>
             <label>Job role *<select name="job_role" required><option value="" disabled @selected(!old('job_role', $defaultTransporterJobRole))>Select job role</option>@foreach($jobRoles as $jobRole)<option value="{{ $jobRole }}" @selected(old('job_role', $defaultTransporterJobRole) === $jobRole)>{{ $jobRole }}</option>@endforeach</select></label>
-            <label>Stage<select name="stage">@foreach(\App\Models\Lead::STAGES as $stage)<option value="{{ $stage }}" @selected(old('stage', 'New') === $stage)>{{ $stage }}</option>@endforeach</select></label>
-            <label>Priority<select name="priority">@foreach(['Low', 'Normal', 'High'] as $priority)<option value="{{ $priority }}" @selected(old('priority', 'Normal') === $priority)>{{ $priority }}</option>@endforeach</select></label>
-            <label>Estimated value<input name="value" type="number" min="0" step="0.01" value="{{ old('value') }}"></label>
             <label class="transporter-contact-notes">Notes<textarea name="notes" rows="1" maxlength="20000">{{ old('notes') }}</textarea></label>
-            <div class="dialog-actions"><button type="button" class="button secondary" data-close-transporter-contact>Cancel</button><button class="button primary">Save transporter</button></div>
+            <div class="dialog-actions"><button class="button primary">Save</button><button type="button" class="button secondary" data-close-transporter-contact>Cancel</button></div>
         </form>
     </div>
 </dialog>
@@ -1028,6 +1010,12 @@ document.addEventListener('DOMContentLoaded', () => {
         font-size: 15px;
         font-weight: 700;
     }
+
+    .directory .directory-actions { gap: 8px; }
+    .directory .total-rate-count { box-sizing: border-box; height: 30px; min-height: 30px; gap: 5px; padding: 4px 9px; border-radius: 7px; font-size: 12px; }
+    .directory .total-rate-count strong { font-size: inherit; }
+    .directory .directory-actions .button { box-sizing: border-box; height: 30px; min-height: 30px; padding: 4px 9px; font-size: 12px; }
+    .directory .directory-actions .button svg { width: 14px; height: 14px; }
 
     @media (max-width: 768px) {
         .directory-actions {

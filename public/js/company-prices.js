@@ -23,7 +23,9 @@
             select.value = button.dataset.companyChoice;
             select.dispatchEvent(new Event('change'));
             picker.open = false;
-            picker.querySelector('summary').focus();
+            // Keep keyboard focus on the picker without pulling the page away
+            // from the expanded product detail/size workspace.
+            picker.querySelector('summary').focus({preventScroll: true});
         }));
         const rateTrigger = column.querySelector('[data-rate-trigger]');
         const dialog = column.querySelector('.company-price-dialog');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\Models\Transporter;
 use App\Models\FreightRate;
 use App\Models\Lead;
+use App\Models\JobRole;
 use App\Support\LeadIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -64,6 +65,13 @@ final class TransporterController
     {
         abort_unless($request->user()->allows('leads.create'), 403);
 
+        // A freight-rate contact is always a transporter. Ensure the default role
+        // exists even on an older/live database and accept the default if omitted.
+        $defaultJobRole = JobRole::firstOrCreate(['name' => 'Transporter'])->name;
+        if (blank($request->input('job_role'))) {
+            $request->merge(['job_role' => $defaultJobRole]);
+        }
+
         $rateDraft = $request->validate([
             'rate_origin' => ['nullable', 'string', 'max:100'],
             'rate_destination' => ['nullable', 'string', 'max:100'],
@@ -72,24 +80,22 @@ final class TransporterController
         ]);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'company' => ['nullable', 'string', 'max:255'],
+            'name' => ['nullable', 'string', 'max:255'],
+            'company' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:60'],
             'alt_phone' => ['nullable', 'string', 'max:60'],
             'email' => ['nullable', 'email', 'max:255'],
             'website' => ['nullable', 'url:http,https', 'max:500'],
             'location' => ['nullable', 'string', 'max:255'],
-            'source' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
             'job_role' => ['required', Rule::exists('job_roles', 'name')],
-            'stage' => ['required', Rule::in(Lead::STAGES)],
-            'priority' => ['required', Rule::in(['Low', 'Normal', 'High'])],
-            'value' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
             'notes' => ['nullable', 'string', 'max:20000'],
         ]);
 
         $data = collect($data)->map(fn ($value) => is_string($value) ? trim($value) : $value)->all();
-        $transporterName = $data['company'] ?: $data['name'];
+        $data += ['source' => 'Manual', 'stage' => 'New', 'priority' => 'Normal', 'value' => null];
+        $transporterName = $data['company'];
+        $data['name'] = $data['name'] ?: $transporterName;
 
         try {
             DB::transaction(function () use ($request, $data, $transporterName) {
@@ -102,7 +108,7 @@ final class TransporterController
 
                 $contact = new Lead([
                     ...$data,
-                    'company' => $data['company'] ?: $transporterName,
+                    'company' => $transporterName,
                     'source' => $data['source'] ?? null,
                     'category' => $data['category'] ?? null,
                     'contact_saved_at' => now(),
